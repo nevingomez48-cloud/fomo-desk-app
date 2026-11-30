@@ -144,3 +144,4 @@ a{color:inherit;text-decoration:none}
 .gate{padding:calc(var(--st) + 60px) 24px;text-align:center;color:var(--t2);line-height:1.5}
 .gate h1{color:#fff;font-family:var(--disp)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.rows.card{margin:0 var(--g)}
