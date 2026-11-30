@@ -289,14 +289,14 @@
     return `<div class="cname"><h1>${esc(name)}</h1>Auditor · ${tm(L[0].ts)}${L[0].layer7_policy ? ' · layer 7 policy ' + esc(L[0].layer7_policy) : ''}</div>
       <div class="discs" id="discs">${L.map(() => '<div class="disc"></div>').join('')}</div>
       <div class="verdict" id="verd" style="visibility:hidden">${fail ? `Rejected · ${esc(fail.name)} ${esc(fail.value_text)}<small>Grok Bot won't buy ${esc(name)}</small>` : `Cleared · 8/8 parts<small>${size ? 'Sent to Executor · ' + usd(size) : 'Sent to Executor'}</small>`}</div>
-      <div class="card" style="margin-top:14px">${L.map((l, i) => `<div class="lrow" data-l="${i}"><span>${l.layer}. ${esc(l.name)}</span><span class="v"><span class="${l.pass ? 'ok' : 'no'}" style="visibility:hidden">${l.pass ? '✓' : '✕'}</span> ${esc(l.value_text)}</span></div>`).join('')}</div>
+      <div class="card" style="margin-top:14px">${L.map((l, i) => `<div class="lrow" data-l="${i}"><span>${l.layer}. ${esc(l.name)}</span><span class="v"><span class="${l.pass ? 'ok' : l.value_text === 'not checked' ? '' : 'no'}" style="visibility:hidden">${l.pass ? '✓' : l.value_text === 'not checked' ? '–' : '✕'}</span> ${esc(l.value_text)}</span></div>`).join('')}</div>
       ${(d.layer7_shadows || []).length ? `<div class="sec"><h2 style="font-size:17px">Layer 7 · all policies</h2></div><div class="card">${d.layer7_shadows.map(s => `<div class="lrow"><span>Policy ${esc(s.policy)}${s.is_active ? ' (live)' : ''}</span><span class="v ${s.pass ? 'ok' : 'no'}">${s.pass ? 'pass' : 'fail'} · ${esc(s.value_text || s.reason || '')}</span></div>`).join('')}</div>` : ''}
       <div class="card" style="margin-top:14px"><div class="set"><span class="k">Take apart before buying<small>auditor.enabled · change in Telegram</small></span><span class="sw ${en ? 'on' : ''}"></span></div></div>
       <a class="cta" href="${esc(d.coin_url)}" target="_blank" rel="noopener">Open on FOMO</a>`;
   }
   function runBeam(d, animate) {
     const discs = [...document.querySelectorAll('#discs .disc')], L = d.audit || [], rows = document.querySelectorAll('.lrow[data-l] .ok,.lrow[data-l] .no');
-    const fin = i => { discs[i].classList.remove('scan'); discs[i].classList.add(L[i].pass ? 'g' : 'r'); if (rows[i]) rows[i].style.visibility = 'visible'; };
+    const fin = i => { discs[i].classList.remove('scan'); if (L[i].value_text !== 'not checked') discs[i].classList.add(L[i].pass ? 'g' : 'r'); if (rows[i]) rows[i].style.visibility = 'visible'; };
     if (!animate || reduced()) { L.forEach((_, i) => fin(i)); $('#verd').style.visibility = 'visible'; return; }
     let i = 0; const step = () => { if (i >= L.length) { $('#verd').style.visibility = 'visible'; return; } discs[i].classList.add('scan'); const k = i; setTimeout(() => { fin(k); i++; setTimeout(step, 150); }, 350); };
     step();
