@@ -1,0 +1,339 @@
+// Grok Bot Desk — plain JS PWA (Android Chrome). Plan B: polls encrypted JSON on GitHub Pages.
+(() => {
+  'use strict';
+  const LS = window.localStorage, $ = s => document.querySelector(s), view = $('#view'), sheet = $('#sheet');
+  const AGENTS = [
+    { id: 'scanner', name: 'Scanner', color: '#64d2ff' }, { id: 'auditor', name: 'Auditor', color: '#ffffff' },
+    { id: 'analyst', name: 'Analyst', color: '#ffd60a' }, { id: 'executor', name: 'Executor', color: '#00d35a' },
+    { id: 'risk', name: 'Risk', color: '#ff6b9a' }];
+  const POLL_MS = 30000;
+  const S = { tab: 'home', range: LS.getItem('range') || 'LIVE', head: null, state: null, chart: null, activity: null, agents: null, account: null,
+    lastOk: null, err: null, retryAt: 0, coin: null, actPage: 1, installEvt: null, q: '' };
+
+  // ---------- secret link: #d=DATA_PATH&t=APP_TOKEN (fragment never reaches the server)
+  (function takeFragment() {
+    if (!location.hash || location.hash.length < 3) return;
+    const p = new URLSearchParams(location.hash.slice(1));
+    if (p.get('d')) LS.setItem('data_path', p.get('d'));
+    if (p.get('t')) LS.setItem('app_token', p.get('t'));
+    history.replaceState(null, '', location.pathname + location.search);
+  })();
+  const DP = LS.getItem('data_path');
+
+  // ---------- crypto
+  const enc = new TextEncoder();
+  const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  const sha = s => crypto.subtle.digest('SHA-256', enc.encode(s));
+  let KEY = null, DIR = null; const names = {};
+  async function init() {
+    DIR = hex(await sha('fomo-desk-dir-v1:' + DP)).slice(0, 32);
+    KEY = await crypto.subtle.importKey('raw', await sha('fomo-desk-key-v1:' + DP), 'AES-GCM', false, ['decrypt']);
+  }
+  async function fname(l) { return names[l] || (names[l] = hex(await sha(DIR + ':' + l)).slice(0, 32) + '.bin'); }
+  async function get(l) {
+    const r = await fetch('d/' + DIR + '/' + await fname(l) + '?v=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const b = new Uint8Array(await r.arrayBuffer());
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, KEY, b.slice(12));
+    const txt = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    return JSON.parse(txt);
+  }
+
+  // ---------- formatting
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const usd = (v, d = 2) => v == null ? 'n/a' : (v < 0 ? '-' : '') + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const sUsd = v => v == null ? 'n/a' : (v >= 0 ? '+' : '-') + '$' + Math.abs(v).toFixed(2);
+  const pct = v => v == null ? 'n/a' : (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
+  const big = v => v == null ? 'n/a' : v >= 1e6 ? '$' + (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? '$' + (v / 1e3).toFixed(1) + 'K' : '$' + v.toFixed(0);
+  const tm = s => s ? new Date(s).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+  const dtm = s => s ? new Date(s).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  const px = v => v == null ? 'n/a' : v >= 1 ? '$' + v.toFixed(4) : '$' + Number(v).toPrecision(4);
+  const ago = s => { if (!s) return ''; const m = (Date.now() - Date.parse(s)) / 60000; return m < 60 ? Math.round(m) + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd'; };
+  const fixIso = s => String(s ?? '').replace(/\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?Z/g, m => tm(m));
+  const reduced = () => DeskChart.reduced();
+  function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 1800); }
+
+  // ---------- odometer: each changed digit rolls 600ms ease-out, 30ms stagger right to left
+  function odometer(el, text) {
+    const prev = el.dataset.v || '';
+    if (reduced() || !prev || prev.length !== text.length) { el.dataset.v = text; el.innerHTML = [...text].map(ch => /\d/.test(ch) ? `<span class="odo"><span data-d="${ch}">${[...'0123456789'].map(d => `<i>${d}</i>`).join('')}</span></span>` : `<span>${esc(ch)}</span>`).join(''); fixOdo(el); return; }
+    const cols = el.children; let k = 0;
+    for (let i = text.length - 1; i >= 0; i--) {
+      const ch = text[i]; if (ch === prev[i]) continue;
+      if (/\d/.test(ch) && cols[i] && cols[i].classList.contains('odo')) { const inner = cols[i].firstChild; inner.style.transitionDelay = (k++ * 30) + 'ms'; inner.style.transform = `translateY(-${(+ch) * 1.05}em)`; }
+      else if (cols[i]) cols[i].textContent = ch;
+    }
+    el.dataset.v = text;
+  }
+  function fixOdo(el) { el.querySelectorAll('.odo>span').forEach(s => { s.style.transition = 'none'; s.style.transform = `translateY(-${(+s.dataset.d) * 1.05}em)`; s.offsetHeight; s.style.transition = ''; }); }
+
+  // ---------- states
+  const sk = (h, w = '100%', m = '0 16px 12px') => `<div class="sk" style="height:${h}px;width:${w};margin:${m}"></div>`;
+  function errRow() {
+    const e = $('#err');
+    const stale = S.state && (Date.now() - Date.parse(S.state.generated_at)) > ((S.state.publish_every_s || 120) * 1000 * 2 + 180000);
+    if (!S.err && !stale) { e.hidden = true; return; }
+    const n = Math.max(0, Math.round((S.retryAt - Date.now()) / 1000));
+    e.hidden = false; e.textContent = `Desk offline · retrying in ${n}s · last update ${S.state ? tm(S.state.generated_at) : 'never'}`;
+  }
+  setInterval(errRow, 1000);
+
+  // ---------- data
+  async function refresh(force) {
+    try {
+      const head = await get('head');
+      const changed = force || !S.head || head.generated_at !== S.head.generated_at;
+      S.head = head;
+      if (changed) {
+        const [st, ch, ac, ag, acc] = await Promise.all(['state', 'chart', 'activity', 'agents', 'account'].map(get));
+        Object.assign(S, { state: st, chart: ch, activity: ac, agents: ag, account: acc });
+        if (S.coin && S.coin.mint) await openCoin(S.coin.mint, S.coin.mode, true);
+        render();
+      }
+      S.err = null; S.lastOk = Date.now();
+    } catch (e) { S.err = String(e); if (!S.state) render(); }
+    S.retryAt = Date.now() + POLL_MS; errRow();
+  }
+
+  // ---------- navbar
+  function navbar() {
+    const h = (S.account && S.account.fomo_handle) || '?';
+    const unread = S.activity && S.activity.rows.length && S.activity.rows[0].id > +(LS.getItem('seen_act') || 0);
+    return `<div class="nav"><button class="av" data-go="account" aria-label="Account">${esc(h[0].toUpperCase())}</button>
+      <button class="ttl" data-go="agents">Grok Bot ›</button>
+      <button class="ibtn" data-act="search" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+      <button class="ibtn" data-act="bell" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>${unread ? '<i class="dot"></i>' : ''}</button></div>
+      ${S.searching ? `<div class="search"><input id="q" placeholder="Name, symbol or mint" value="${esc(S.q)}" autocomplete="off"></div><ul class="rows card" id="qres"></ul>` : ''}`;
+  }
+  function searchResults() {
+    const q = S.q.trim().toLowerCase(), el = $('#qres'); if (!el) return;
+    if (!q) { el.innerHTML = ''; el.style.display = 'none'; return; }
+    const res = ((S.state && S.state.coins) || []).filter(c => [c.name, c.symbol, c.mint].some(v => v && v.toLowerCase().includes(q))).slice(0, 8);
+    el.style.display = '';
+    el.innerHTML = res.length ? res.map(c => `<li class="row" data-coin="${esc(c.mint)}"><div class="m"><div class="t">${esc(c.symbol || c.name)}</div><div class="s">${esc(c.name)} · ${esc(c.mint.slice(0, 4))}…${esc(c.mint.slice(-4))}</div></div><span class="chev">›</span></li>`).join('')
+      : `<li class="emptyrow">Not on the desk tonight. Paste the full mint to look it up in Telegram.</li>`;
+  }
+
+  // ---------- HOME
+  function rangeWin() {
+    const now = Date.now(), H = 3600e3, st = S.state, act = st && st.trial.phases.find(p => p.policy === st.trial.active);
+    const first = S.chart && S.chart.points.length ? Date.parse(S.chart.points[0].t) : now - H;
+    switch (S.range) {
+      case 'LIVE': return [act && act.started_at ? Date.parse(act.started_at) : now - H, now];
+      case '1H': return [now - H, now]; case '4H': return [now - 4 * H, now]; case '1D': return [now - 24 * H, now];
+      case '1W': return [now - 168 * H, now]; default: return [Math.min(first, now - H), now];
+    }
+  }
+  function home() {
+    const st = S.state;
+    if (!st) return navbar() + `<div class="balwrap">${sk(70, '70%', '8px 0')}${sk(20, '40%', '0 0 12px')}</div>${sk(220, 'auto', '0 0 12px')}${sk(120)}${sk(300)}`;
+    const paper = st.mode === 'PAPER';
+    const tp = st.trial, act = tp.phases.find(p => p.policy === tp.active);
+    const phases = tp.phases.map(p => `<div class="p ${p.policy === tp.active ? 'act' : ''}"><b>Policy ${p.policy}</b>
+      <div class="v ${p.pnl_usd > 0 ? 'up' : p.pnl_usd < 0 ? 'dn' : ''}">${p.pnl_usd == null ? '–' : sUsd(p.pnl_usd)}</div>
+      <small>${p.status === 'upcoming' ? 'starts ' + tm(p.planned_start) : p.status === 'active' ? 'until ' + tm(p.planned_end) : 'done'} · ${p.trades} trade${p.trades === 1 ? '' : 's'}</small></div>`).join('');
+    const rows = (S.activity ? S.activity.rows : []).slice(0, 5);
+    return navbar() + `<div class="balwrap"><div class="balrow"><div class="bal" id="bal"></div>${paper ? '<span class="pill paper">PAPER</span>' : ''}</div>
+      <div class="chg"><span class="${st.today_pct >= 0 ? 'up' : 'dn'}">${pct(st.today_pct)}</span> today
+        ${st.multiplier != null ? `<span class="pill mult" style="margin-left:6px">${st.multiplier.toFixed(2)}×</span>` : ''}</div></div>
+      <div class="chart"><canvas id="line"></canvas><div class="empty-chart" id="lineEmpty" hidden>Waiting for the first trade</div></div>
+      <div class="ranges">${['LIVE', '1H', '4H', '1D', '1W', 'ALL'].map(r => `<button data-range="${r}" class="${S.range === r ? 'on' : ''}">${r}</button>`).join('')}</div>
+      <div class="sec"><h2>Layer 7 trial</h2><span class="note" style="padding:0">${act ? 'Policy ' + act.policy + ' live' : tp.phases.every(p => p.status === 'done') ? 'Finished' : 'Not running'}</span></div>
+      <div class="card trial"><div class="h"><span>${act ? `Policy ${act.policy} · ${tm(act.started_at)} – ${tm(act.planned_end)}` : 'A → B → C, 6 hours each'}</span><span>${st.accepting_entries ? 'taking entries' : 'no new entries'}</span></div>
+        <div class="ph">${phases}</div>
+        <div class="tot"><span style="color:var(--t2)">Trial P&amp;L so far</span><b class="${tp.total_pnl_usd > 0 ? 'up' : tp.total_pnl_usd < 0 ? 'dn' : ''}">${sUsd(tp.total_pnl_usd)}</b></div></div>
+      <div class="sec"><h2>Agents · ${AGENTS.filter(a => alive(a.id)).length} running</h2></div>
+      <div class="car">${AGENTS.map(agentCard).join('')}</div>
+      <div class="sec"><h2>Activity</h2><button data-go="activity">See all</button></div>
+      <ul class="rows card">${rows.length ? rows.map(actRow).join('') : '<li class="emptyrow">Nothing yet tonight</li>'}</ul>
+      ${st.open_positions.length ? `<div class="sec"><h2>Open positions</h2></div><ul class="rows card">${st.open_positions.map(p => `<li class="row" data-coin="${esc(p.mint)}"><div class="m"><div class="t">${esc(p.coin)}</div><div class="s">${usd(p.size_usd)} in · Policy ${esc(p.policy)}</div></div><div class="r ${p.unrealized_usd >= 0 ? 'up' : 'dn'}">${sUsd(p.unrealized_usd)}</div></li>`).join('')}</ul>` : ''}
+      <p class="note">Updated ${tm(st.generated_at)} · refreshes about every ${Math.round((st.publish_every_s || 120) / 60)} min</p>`;
+  }
+  function drawHome(animate) {
+    const st = S.state; if (!st) return;
+    const b = $('#bal'); if (b) odometer(b, st.balance == null ? '$–' : usd(st.balance));
+    const cv = $('#line'); if (!cv || !S.chart) return;
+    const act = st.trial.phases.find(p => p.policy === st.trial.active);
+    const pts = S.range === 'LIVE' && act ? S.chart.points.filter(p => p.p === act.policy) : S.chart.points;
+    const go = prog => { const r = DeskChart.line(cv, pts, S.chart.marks, st.start_stack, rangeWin(), prog); $('#lineEmpty').hidden = !r.empty; };
+    if (animate && !reduced()) { const t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0) / 250); go(1); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); } else go(1);
+  }
+  const alive = id => { const a = S.state && S.state.heartbeat_age_s && S.state.heartbeat_age_s[id]; return a != null && a < 300; };
+
+  function agentCard(a) {
+    const c = S.state.agents[a.id] || {}, st = S.state;
+    let big = '', sub = '', body = '';
+    if (a.id === 'scanner') {
+      big = `${c.pools} pools`; sub = 'Listening for graduations';
+      body = c.feed && c.feed.length ? `<ul class="feed">${c.feed.slice(0, 4).map(f => `<li><span class="${f.verdict === 'kill' || f.verdict === 'killed' || f.verdict === 'reject' ? 'k' : f.verdict === 'pass' ? 'ok' : ''}">${esc(f.coin)}</span><span style="color:var(--t2)">${f.verdict === 'pass' ? '→ auditor' : esc(f.reason || f.verdict)}</span></li>`).join('')}</ul>` : '';
+    } else if (a.id === 'auditor') {
+      big = `${c.taken_apart} taken apart`; sub = `${c.rejected} rejected`;
+      const L = c.last ? c.last.layers : [];
+      const failed = L.find(l => l.pass === 0);
+      body = `<div class="strips">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => { const l = L.find(x => x.layer === n); return `<div class="${l ? (l.pass ? 'g' : (l.value_text === 'not checked' ? '' : 'r')) : ''}"></div>`; }).join('')}</div>
+        <div class="sub">${c.last ? (failed ? esc(c.last.coin) + ' · ' + esc(failed.name) + ' ' + esc(failed.value_text) : esc(c.last.coin) + ' · 8/8 → Executor') : 'No coin taken apart yet'}</div>`;
+    } else if (a.id === 'analyst') {
+      big = 'Scoring'; sub = c.last ? `${esc(c.last.coin)} · ${c.last.pass ? 'pass' : 'reject'}` : `${c.mode} mode · nothing scored yet`;
+      body = `<canvas class="ring" data-ring="${c.last && c.last.score != null ? c.last.score : ''}"></canvas>`;
+    } else if (a.id === 'executor') {
+      big = `${c.trades} trades`; sub = c.last ? `${usd(c.last.size_usd)} · ${(c.last.stack_pct || 0).toFixed(1)}% of stack` : `${c.stack_pct}% of stack per ticket`;
+      body = c.last ? `<div class="sub">${c.last.status === 'filled' ? '✓ Filled' : esc(c.last.status)} · ${esc(c.last.coin)}</div><div class="bar"><i style="width:${c.last.status === 'filled' ? 100 : 0}%"></i></div>` : '<div class="sub">No signal yet</div>';
+    } else {
+      big = 'Guarding'; sub = c.open ? `${c.open} open position${c.open > 1 ? 's' : ''}` : (c.last_exit ? `${c.last_exit.reason === 'stop' ? 'Stopped' : 'Trailed out'} · ${esc(c.last_exit.coin)} ${sUsd(c.last_exit.pnl_usd)}` : 'No open positions');
+      body = `<div class="pills"><span class="mp" style="color:var(--red)">stop -${c.stop_pct}%</span><span class="mp" style="color:var(--green)">trail ${c.trail_pct}%</span></div>`;
+    }
+    return `<div class="ac"><div class="an"><i style="background:${alive(a.id) ? a.color : '#636366'}"></i>${a.name}</div><div class="big" style="color:${a.color}">${big}</div><div class="sub">${sub}</div><div class="body">${body}</div></div>`;
+  }
+  function actRow(r) {
+    const col = { bought: '#0a84ff', sold: '#00d35a', stopped: '#ff453a', rejected: '#636366' }[r.kind] || '#636366';
+    const sub = fixIso(r.subtitle);
+    return `<li class="row" data-coin="${esc(r.mint || '')}" data-mode="${r.kind === 'rejected' ? 'audit' : 'coin'}"><div class="ic" style="background:${col}">${esc((r.coin || '?')[0])}</div>
+      <div class="m"><div class="t">${esc(r.title)}</div><div class="s">${esc(sub)}${r.kind === 'bought' ? '' : ' · ' + tm(r.ts)}</div></div><div class="r ${r.kind === 'sold' ? 'up' : r.kind === 'stopped' ? 'dn' : ''}" style="${r.kind === 'rejected' ? 'color:var(--t2)' : ''}">${esc(r.kind === 'rejected' ? 'Skipped' : r.value)}</div></li>`;
+  }
+
+  // ---------- AGENTS TAB
+  function agentsTab() {
+    if (!S.state || !S.agents) return `<div class="sec"><h2>Agents</h2></div>${sk(200)}${sk(200)}${sk(200)}`;
+    return `<div class="sec"><h2>Agents</h2></div>` + AGENTS.map(a => {
+      const c = S.state.agents[a.id] || {}, d = S.agents.decisions[a.id] || [];
+      const riskLocked = a.id === 'risk' && S.state.open_positions.length;
+      return `<div class="card agent"><div class="hd"><i style="width:10px;height:10px;border-radius:50%;background:${alive(a.id) ? '#00d35a' : '#636366'}"></i><span class="nm">${a.name}</span>
+        <span class="cnt">${c.today ?? 0} today · ${alive(a.id) ? 'running' : 'no heartbeat'}</span><span class="sw ${alive(a.id) ? 'on' : ''}" title="${riskLocked ? 'Locked while a position is open' : 'Pause or resume in Telegram'}"></span></div>
+        ${d.length ? d.slice(0, 20).map(x => `<div class="dec"><span class="tm">${tm(x.ts)}</span><a href="${esc(x.coin_url)}" target="_blank" rel="noopener">${esc(x.coin)}</a><span>${esc(x.verdict)}</span><span class="why">${esc(fixIso(x.reason))}</span></div>`).join('') : `<div class="emptyrow">${a.id === 'scanner' ? 'Listening for graduations' : 'No decisions yet tonight'}</div>`}
+        <div class="lrow"><span style="color:var(--t2)">${riskLocked ? 'Risk stays on while a position is open' : `Pause: send “pause ${a.name}” to @NevGrokBot`}</span><button class="link" data-settings="${a.id}">Settings</button></div></div>`;
+    }).join('') + `<p class="note">This hosting (GitHub Pages) is read-only, so pause, resume and settings go through Telegram.</p>`;
+  }
+
+  // ---------- ACTIVITY
+  function activityTab() {
+    if (!S.activity) return `<div class="sec"><h2>Activity</h2></div>${sk(400)}`;
+    const rows = S.activity.rows.slice(0, 30 * S.actPage);
+    LS.setItem('seen_act', S.activity.rows.length ? S.activity.rows[0].id : 0);
+    return `<div class="sec"><h2>Activity</h2></div><ul class="rows card">${rows.length ? rows.map(actRow).join('') : '<li class="emptyrow">Nothing yet tonight</li>'}</ul>
+      ${S.activity.rows.length > rows.length ? `<div style="text-align:center;padding:12px"><button class="link" data-act="more" style="min-height:44px">Load 30 more</button></div>` : ''}`;
+  }
+
+  // ---------- ACCOUNT
+  const GROUPS = ['scanner', 'auditor', 'analyst', 'executor', 'risk', 'desk'];
+  function flat(o, p = '') { return Object.entries(o || {}).flatMap(([k, v]) => v && typeof v === 'object' && !Array.isArray(v) ? flat(v, p + k + '.') : [[p + k, v]]); }
+  function accountTab() {
+    const a = S.account; if (!a) return `<div class="sec"><h2>Account</h2></div>${sk(160)}${sk(300)}`;
+    const standalone = matchMedia('(display-mode: standalone)').matches;
+    const sets = GROUPS.map(g => `<div class="sec" id="set-${g}"><h2 style="font-size:17px;text-transform:capitalize">${g}</h2></div><div class="card">` + flat(a.settings[g], g + '.').filter(([k]) => k !== 'desk.accepting_entries').map(([k, v]) => {
+      const r = a.ranges[k];
+      return `<div class="set"><span class="k">${esc(k.split('.').slice(1).join(' ').replace(/_/g, ' '))}<small>${esc(k)}${r ? ` · ${r[0]}–${r[1]}` : ''}</small></span>
+        ${r && typeof v === 'number' ? `<input type="range" min="${r[0]}" max="${r[1]}" step="any" value="${v}" disabled>` : ''}<span class="v">${esc(typeof v === 'boolean' ? (v ? 'on' : 'off') : v)}</span></div>`;
+    }).join('') + '</div>').join('');
+    return `<div class="sec"><h2>Account</h2></div>
+      <div class="card"><div class="set"><span class="k">Mode</span><span class="seg"><span class="${a.mode === 'PAPER' ? 'on' : ''}">PAPER</span><span class="${a.mode === 'LIVE' ? 'on' : ''}">LIVE</span></span></div>
+        <div class="set"><span class="k">Stack</span><span class="v">${usd(a.stack)}</span></div>
+        <a class="set" href="${esc(a.profile_url)}" target="_blank" rel="noopener"><span class="k">Your FOMO profile<small>@${esc(a.fomo_handle)}</small></span><span class="chev">›</span></a>
+        <button class="set" style="width:100%;text-align:left" data-act="invite"><span class="k">Invite a friend</span><span class="chev">›</span></button></div>
+      <p class="note">Mode switch: send “live” to @NevGrokBot and type LIVE to confirm. The app is read-only on this hosting.</p>
+      <div class="sec"><h2 style="font-size:17px">Notifications</h2></div>
+      <div class="card"><div class="set"><span class="k">Telegram<small>${esc(a.telegram.bot)}</small></span><span class="v" style="color:${a.telegram.connected ? 'var(--green)' : 'var(--red)'}">${a.telegram.connected ? 'connected' : 'not connected'}</span></div>
+        <a class="set" href="https://t.me/${esc(a.telegram.bot.replace('@', ''))}" target="_blank" rel="noopener"><span class="k">Send test push<small>send “status” to the bot</small></span><span class="chev">›</span></a>
+        <div class="set"><span class="k">Web push</span><span class="v" style="max-width:62%;font-family:var(--text)">Not on GitHub Pages hosting: it has no server to save a subscription. Pushes go to Telegram.</span></div>
+        ${standalone ? '' : `<button class="set" style="width:100%;text-align:left" data-act="install"><span class="k">Install on this phone<small>${S.installEvt ? 'tap to install' : 'Chrome menu ⋮ → Add to Home screen'}</small></span><span class="chev">›</span></button>`}</div>
+      <div class="sec"><h2 style="font-size:17px">Settings</h2></div><p class="note" style="padding-top:0">Read-only here. Change one in Telegram, e.g. “set stop to -8%”.</p>${sets}
+      <div class="card" style="margin-top:20px"><button class="set" style="width:100%;text-align:left;color:var(--red)" data-act="forget"><span class="k">Forget this device's link</span></button></div>`;
+  }
+
+  // ---------- COIN + AUDITOR screens
+  async function openCoin(mint, mode = 'coin', silent) {
+    if (!mint) return;
+    S.coin = { mint, mode, data: S.coin && S.coin.mint === mint ? S.coin.data : null };
+    if (!silent) { sheet.hidden = false; sheet.scrollTop = 0; drawSheet(); }
+    try {
+      if (!(S.head.coins || []).includes(mint)) throw new Error('nf');
+      S.coin.data = await get('coin/' + mint);
+    } catch (e) { S.coin.data = { missing: true }; }
+    if (S.coin && S.coin.mint === mint) drawSheet(!silent);
+  }
+  function drawSheet(animate) {
+    const c = S.coin; if (!c) { sheet.hidden = true; return; }
+    const d = c.data, hdr = `<div class="chdr"><button class="back" data-act="close">‹ Back</button><span style="flex:1"></span>${S.state && S.state.mode === 'PAPER' ? '<span class="pill paper">PAPER</span>' : ''}${c.mode === 'coin' ? '<button class="link" data-act="toaudit" style="min-height:44px;margin-left:12px">Auditor</button>' : '<button class="link" data-act="tocoin" style="min-height:44px;margin-left:12px">Chart</button>'}</div>`;
+    if (!d) { sheet.innerHTML = hdr + sk(30, '60%', '12px 16px') + sk(56, '50%', '0 16px 12px') + sk(240, 'auto', '0 0 12px') + sk(140); return; }
+    if (d.missing) { sheet.innerHTML = hdr + `<div class="emptyrow">This coin isn't on the desk tonight.</div>`; return; }
+    sheet.innerHTML = hdr + (c.mode === 'audit' ? auditorHTML(d) : coinHTML(d));
+    if (c.mode === 'coin') drawCandles(d); else if ((d.audit || []).length) runBeam(d, animate);
+  }
+  function shield(d) { const L = d.audit || []; if (!L.length) return ''; const n = L.filter(l => l.pass).length; return `<span class="shield ${n === 8 ? '' : 'bad'}">${n}/8</span>`; }
+  function coinHTML(d) {
+    const pos = d.position, ex = d.exit;
+    const since = pos && d.price && pos.entry_price ? (d.price / pos.entry_price - 1) * 100 : null;
+    return `<div class="cname"><h1>${esc(d.name || d.symbol)}</h1>${esc(d.symbol)} · Solana · ${ago(d.migrated_at)} old ${shield(d)}</div>
+      <div class="price">${px(d.price)}</div>
+      <div class="chg" style="padding:0 16px">${since != null ? `<span class="${since >= 0 ? 'up' : 'dn'}">${since >= 0 ? '▲' : '▼'} ${Math.abs(since).toFixed(2)}% since entry</span>` : `<span>${d.stats.h1_change_pct != null ? pct(d.stats.h1_change_pct) + ' 1h' : ''}</span>`}</div>
+      <div class="chart"><canvas id="cnd" style="height:260px"></canvas></div>
+      <div class="stats"><div><b>Market cap</b><span>${big(d.stats.market_cap_usd)}</span></div><div><b>Liquidity</b><span>${big(d.stats.liquidity_usd)}</span></div>
+        <div><b>24h volume</b><span>${big(d.stats.volume_24h_usd)}</span></div><div><b>Holders</b><span>${d.stats.holders ?? 'n/a'}</span></div></div>
+      ${pos ? `<div class="sec"><h2 style="font-size:17px">Your position · ${usd(pos.size_usd)} in · Executor</h2></div>
+        <div class="card exitc"><div><b>Stop line</b>${px(ex.stop_line)}<br><small class="dn">-${ex.stop_pct}%</small></div><div><b>Trail line</b>${ex.trail_active ? px(ex.trail_line) : 'from +' + ex.trail_start_pct + '%'}<br><small class="up">trail ${ex.trail_pct}%</small></div><div><b>Timeout</b><span id="tleft">${tleft(ex.timeout_at)}</span><br><small>${tm(ex.timeout_at)}</small></div></div>` : ''}
+      ${d.last_closed && !pos ? `<p class="note">Last trade: ${esc(d.last_closed.exit_reason)} · ${sUsd(d.last_closed.pnl_usd)}</p>` : ''}
+      <a class="cta ${pos ? 'sell' : ''}" href="${esc(d.coin_url)}" target="_blank" rel="noopener">${pos ? 'Sell on FOMO' : 'Buy on FOMO'}</a>`;
+  }
+  const tleft = t => { if (!t) return 'n/a'; const m = Math.max(0, (Date.parse(t) - Date.now()) / 60000); return Math.floor(m / 60) + 'h ' + Math.round(m % 60) + 'm'; };
+  function drawCandles(d) {
+    const cv = $('#cnd'); if (!cv) return; const L = [];
+    if (d.exit) { const ln = d.exit.trail_active && d.exit.trail_line ? d.exit.trail_line : d.exit.stop_line; L.push({ price: ln, color: '#ff9f0a', dash: true, label: 'Risk trailing stop' }); }
+    if (d.position) L.push({ price: d.position.entry_price, color: 'rgba(235,235,245,0.3)', dash: true, label: 'entry' });
+    DeskChart.candles(cv, d.candles || [], L);
+  }
+  function auditorHTML(d) {
+    const L = d.audit || [], name = d.symbol || d.name;
+    if (!L.length) return `<div class="cname"><h1>${esc(name)}</h1>Auditor</div><div class="emptyrow">No coin taken apart yet</div><a class="cta" href="${esc(d.coin_url)}" target="_blank" rel="noopener">Open on FOMO</a>`;
+    const fail = L.find(l => l.pass === 0 && l.value_text !== 'not checked') || L.find(l => l.pass === 0);
+    const size = d.signal && d.signal.size_usd;
+    const en = S.account ? S.account.settings.auditor.enabled : true;
+    return `<div class="cname"><h1>${esc(name)}</h1>Auditor · ${tm(L[0].ts)}${L[0].layer7_policy ? ' · layer 7 policy ' + esc(L[0].layer7_policy) : ''}</div>
+      <div class="discs" id="discs">${L.map(() => '<div class="disc"></div>').join('')}</div>
+      <div class="verdict" id="verd" style="visibility:hidden">${fail ? `Rejected · ${esc(fail.name)} ${esc(fail.value_text)}<small>Grok Bot won't buy ${esc(name)}</small>` : `Cleared · 8/8 parts<small>${size ? 'Sent to Executor · ' + usd(size) : 'Sent to Executor'}</small>`}</div>
+      <div class="card" style="margin-top:14px">${L.map((l, i) => `<div class="lrow" data-l="${i}"><span>${l.layer}. ${esc(l.name)}</span><span class="v"><span class="${l.pass ? 'ok' : 'no'}" style="visibility:hidden">${l.pass ? '✓' : '✕'}</span> ${esc(l.value_text)}</span></div>`).join('')}</div>
+      ${(d.layer7_shadows || []).length ? `<div class="sec"><h2 style="font-size:17px">Layer 7 · all policies</h2></div><div class="card">${d.layer7_shadows.map(s => `<div class="lrow"><span>Policy ${esc(s.policy)}${s.is_active ? ' (live)' : ''}</span><span class="v ${s.pass ? 'ok' : 'no'}">${s.pass ? 'pass' : 'fail'} · ${esc(s.value_text || s.reason || '')}</span></div>`).join('')}</div>` : ''}
+      <div class="card" style="margin-top:14px"><div class="set"><span class="k">Take apart before buying<small>auditor.enabled · change in Telegram</small></span><span class="sw ${en ? 'on' : ''}"></span></div></div>
+      <a class="cta" href="${esc(d.coin_url)}" target="_blank" rel="noopener">Open on FOMO</a>`;
+  }
+  function runBeam(d, animate) {
+    const discs = [...document.querySelectorAll('#discs .disc')], L = d.audit || [], rows = document.querySelectorAll('.lrow[data-l] .ok,.lrow[data-l] .no');
+    const fin = i => { discs[i].classList.remove('scan'); discs[i].classList.add(L[i].pass ? 'g' : 'r'); if (rows[i]) rows[i].style.visibility = 'visible'; };
+    if (!animate || reduced()) { L.forEach((_, i) => fin(i)); $('#verd').style.visibility = 'visible'; return; }
+    let i = 0; const step = () => { if (i >= L.length) { $('#verd').style.visibility = 'visible'; return; } discs[i].classList.add('scan'); const k = i; setTimeout(() => { fin(k); i++; setTimeout(step, 150); }, 350); };
+    step();
+  }
+
+  // ---------- render + events
+  function render(animate) {
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
+    if (!DP) { view.innerHTML = `<div class="gate"><h1>Grok Bot Desk</h1><p>Open your private link once on this phone. It looks like this app's address with <b>#d=</b> at the end. Ask Grok Bot for it.</p></div>`; return; }
+    view.innerHTML = S.tab === 'home' ? home() : S.tab === 'agents' ? agentsTab() : S.tab === 'activity' ? activityTab() : accountTab();
+    if (S.tab === 'home') { drawHome(animate); document.querySelectorAll('canvas[data-ring]').forEach(cv => DeskChart.ring(cv, cv.dataset.ring === '' ? null : +cv.dataset.ring, S.account && S.account.settings.analyst.min_score)); }
+    if (S.searching) { const q = $('#q'); q.oninput = () => { S.q = q.value; searchResults(); }; searchResults(); }
+  }
+  document.addEventListener('click', async e => {
+    const t = e.target.closest('[data-tab],[data-go],[data-range],[data-coin],[data-act],[data-settings]'); if (!t) return;
+    if (t.dataset.tab || t.dataset.go) { S.tab = t.dataset.tab || t.dataset.go; S.searching = false; sheet.hidden = true; S.coin = null; render(true); scrollTo(0, 0); }
+    else if (t.dataset.range) { S.range = t.dataset.range; LS.setItem('range', S.range); render(true); }
+    else if (t.dataset.coin) { openCoin(t.dataset.coin, t.dataset.mode || 'coin'); }
+    else if (t.dataset.settings) { S.tab = 'account'; render(); const el = document.getElementById('set-' + (t.dataset.settings)); if (el) el.scrollIntoView(); }
+    else {
+      const a = t.dataset.act;
+      if (a === 'close') { S.coin = null; sheet.hidden = true; }
+      else if (a === 'toaudit' || a === 'tocoin') { S.coin.mode = a === 'toaudit' ? 'audit' : 'coin'; drawSheet(true); }
+      else if (a === 'search') { S.searching = !S.searching; render(); if (S.searching) $('#q').focus(); }
+      else if (a === 'bell') { S.tab = 'activity'; render(); }
+      else if (a === 'more') { S.actPage++; render(); }
+      else if (a === 'invite') { const u = S.account.signup_url; if (navigator.share) { try { await navigator.share({ title: 'FOMO', url: u }); } catch (_) {} } else { try { await navigator.clipboard.writeText(u); toast('Link copied'); } catch (_) { prompt('Copy this link', u); } } }
+      else if (a === 'install') { if (S.installEvt) { S.installEvt.prompt(); S.installEvt = null; } else toast('Chrome menu ⋮ → Add to Home screen'); }
+      else if (a === 'forget') { if (confirm('Forget the private link on this phone?') && confirm('Sure? You will need the link again.')) { LS.removeItem('data_path'); LS.removeItem('app_token'); location.reload(); } }
+    }
+  });
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEvt = e; if (S.tab === 'account') render(); });
+  window.addEventListener('resize', () => { if (S.tab === 'home') drawHome(false); if (S.coin && S.coin.mode === 'coin' && S.coin.data && !S.coin.data.missing) drawCandles(S.coin.data); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && DP) refresh(); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  setInterval(() => { const el = $('#tleft'); if (el && S.coin && S.coin.data && S.coin.data.exit) el.textContent = tleft(S.coin.data.exit.timeout_at); }, 30000);
+
+  render();
+  if (DP) init().then(() => refresh(true)).then(() => setInterval(refresh, POLL_MS));
+})();
