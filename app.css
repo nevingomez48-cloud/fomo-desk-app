@@ -68,7 +68,7 @@ a{color:inherit;text-decoration:none}
 .feed li span:first-child{overflow:hidden;text-overflow:ellipsis}
 .feed .k{color:var(--t3);text-decoration:line-through;text-decoration-color:var(--red)}
 .feed .ok{color:var(--cyan)}
-.strips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.strips{display:grid;grid-template-columns:repeat(9,1fr);gap:5px}
 .strips div{height:28px;border-radius:7px;background:var(--c2)}
 .strips .g{background:rgba(0,211,90,.75)} .strips .r{background:rgba(255,69,58,.8)}
 .pills{display:flex;gap:8px;flex-wrap:wrap}
@@ -145,3 +145,6 @@ a{color:inherit;text-decoration:none}
 .gate h1{color:#fff;font-family:var(--disp)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .rows.card{margin:0 var(--g)}
+.strips .i{background:rgba(100,210,255,.28)}
+.disc.i{background:rgba(100,210,255,.3)}
+.lrow .tag{font-size:11px;color:var(--cyan);border:1px solid rgba(100,210,255,.4);border-radius:6px;padding:0 5px;margin-left:4px}

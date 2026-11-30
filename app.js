@@ -164,14 +164,14 @@
     const c = S.state.agents[a.id] || {}, st = S.state;
     let big = '', sub = '', body = '';
     if (a.id === 'scanner') {
-      big = `${c.pools} pools`; sub = 'Listening for graduations';
-      body = c.feed && c.feed.length ? `<ul class="feed">${c.feed.slice(0, 4).map(f => `<li><span class="${f.verdict === 'kill' || f.verdict === 'killed' || f.verdict === 'reject' ? 'k' : f.verdict === 'pass' ? 'ok' : ''}">${esc(f.coin)}</span><span style="color:var(--t2)">${f.verdict === 'pass' ? '→ auditor' : esc(f.reason || f.verdict)}</span></li>`).join('')}</ul>` : '';
+      big = `${c.pools} pools`; sub = c.pools ? `${c.watching_bonding || 0} on pump.fun · ${c.watching_graduated || 0} graduated` : 'Listening for graduations';
+      body = c.feed && c.feed.length ? `<ul class="feed">${c.feed.slice(0, 4).map(f => `<li><span class="${f.verdict === 'kill' || f.verdict === 'killed' || f.verdict === 'reject' ? 'k' : f.verdict === 'pass' ? 'ok' : ''}">${esc(f.coin)}<small style="color:var(--t3)"> · ${f.graduated ? 'grad' : 'curve'}</small></span><span style="color:var(--t2)">${f.verdict === 'pass' ? '→ auditor' : esc(f.reason || f.verdict)}</span></li>`).join('')}</ul>` : '';
     } else if (a.id === 'auditor') {
       big = `${c.taken_apart} taken apart`; sub = `${c.rejected} rejected`;
       const L = c.last ? c.last.layers : [];
-      const failed = L.find(l => l.pass === 0);
-      body = `<div class="strips">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => { const l = L.find(x => x.layer === n); return `<div class="${l ? (l.pass ? 'g' : (l.value_text === 'not checked' ? '' : 'r')) : ''}"></div>`; }).join('')}</div>
-        <div class="sub">${c.last ? (failed ? esc(c.last.coin) + ' · ' + esc(failed.name) + ' ' + esc(failed.value_text) : esc(c.last.coin) + ' · 8/8 → Executor') : 'No coin taken apart yet'}</div>`;
+      const failed = L.find(l => isGate(l) && l.pass === 0 && l.value_text !== 'not checked');
+      body = `<div class="strips">${L.map(l => `<div class="${discClass(l)}"></div>`).join('')}</div>
+        <div class="sub">${c.last ? (failed ? esc(c.last.coin) + ' · ' + esc(failed.name) + ' ' + esc(failed.value_text) : esc(c.last.coin) + ' · 4/4 gates → Executor') : 'No coin taken apart yet'}</div>`;
     } else if (a.id === 'analyst') {
       big = 'Scoring'; sub = c.last ? `${esc(c.last.coin)} · ${c.last.pass ? 'pass' : 'reject'}` : `${c.mode} mode · nothing scored yet`;
       body = `<canvas class="ring" data-ring="${c.last && c.last.score != null ? c.last.score : ''}"></canvas>`;
@@ -199,7 +199,7 @@
       const riskLocked = a.id === 'risk' && S.state.open_positions.length;
       return `<div class="card agent"><div class="hd"><i style="width:10px;height:10px;border-radius:50%;background:${alive(a.id) ? '#00d35a' : '#636366'}"></i><span class="nm">${a.name}</span>
         <span class="cnt">${c.today ?? 0} today · ${alive(a.id) ? 'running' : 'no heartbeat'}</span><span class="sw ${alive(a.id) ? 'on' : ''}" title="${riskLocked ? 'Locked while a position is open' : 'Pause or resume in Telegram'}"></span></div>
-        ${d.length ? d.slice(0, 20).map(x => `<div class="dec"><span class="tm">${tm(x.ts)}</span><a href="${esc(x.coin_url)}" target="_blank" rel="noopener">${esc(x.coin)}</a><span>${esc(x.verdict)}</span><span class="why">${esc(fixIso(x.reason))}</span></div>`).join('') : `<div class="emptyrow">${a.id === 'scanner' ? 'Listening for graduations' : 'No decisions yet tonight'}</div>`}
+        ${d.length ? d.slice(0, 20).map(x => `<div class="dec"><span class="tm">${tm(x.ts)}</span><a href="${esc(x.coin_url)}" target="_blank" rel="noopener">${esc(x.coin)}</a><span>${esc(x.verdict)}</span><span class="why">${esc(fixIso(x.reason))}${a.id === 'scanner' && x.graduated != null ? ' · graduated ' + (x.graduated ? 'yes' : 'no') : ''}</span></div>`).join('') : `<div class="emptyrow">${a.id === 'scanner' ? 'Listening for graduations' : 'No decisions yet tonight'}</div>`}
         <div class="lrow"><span style="color:var(--t2)">${riskLocked ? 'Risk stays on while a position is open' : `Pause: send “pause ${a.name}” to @NevGrokBot`}</span><button class="link" data-settings="${a.id}">Settings</button></div></div>`;
     }).join('') + `<p class="note">This hosting (GitHub Pages) is read-only, so pause, resume and settings go through Telegram.</p>`;
   }
@@ -258,15 +258,19 @@
     sheet.innerHTML = hdr + (c.mode === 'audit' ? auditorHTML(d) : coinHTML(d));
     if (c.mode === 'coin') drawCandles(d); else if ((d.audit || []).length) runBeam(d, animate);
   }
-  function shield(d) { const L = d.audit || []; if (!L.length) return ''; const n = L.filter(l => l.pass).length; return `<span class="shield ${n === 8 ? '' : 'bad'}">${n}/8</span>`; }
+  // t25u: gate layers 3 dev, 4 top 10, 6 age, 7 bundled; the rest are info (yes/no, counts)
+  const GATES = [3, 4, 6, 7];
+  const isGate = l => l.gated == null ? GATES.includes(l.layer) : !!l.gated;
+  const discClass = l => !isGate(l) ? 'i' : l.value_text === 'not checked' ? '' : l.pass ? 'g' : 'r';
+  function shield(d) { const L = (d.audit || []).filter(isGate); if (!L.length) return ''; const n = L.filter(l => l.pass).length; return `<span class="shield ${n === L.length ? '' : 'bad'}">${n}/${L.length}</span>`; }
   function coinHTML(d) {
     const pos = d.position, ex = d.exit;
     const since = pos && d.price && pos.entry_price ? (d.price / pos.entry_price - 1) * 100 : null;
-    return `<div class="cname"><h1>${esc(d.name || d.symbol)}</h1>${esc(d.symbol)} · Solana · ${ago(d.migrated_at)} old ${shield(d)}</div>
+    return `<div class="cname"><h1>${esc(d.name || d.symbol)}</h1>${esc(d.symbol)} · Solana · ${ago(d.created_at || d.migrated_at)} old · graduated ${d.graduated ? 'yes' : 'no'} ${shield(d)}</div>
       <div class="price">${px(d.price)}</div>
       <div class="chg" style="padding:0 16px">${since != null ? `<span class="${since >= 0 ? 'up' : 'dn'}">${since >= 0 ? '▲' : '▼'} ${Math.abs(since).toFixed(2)}% since entry</span>` : `<span>${d.stats.h1_change_pct != null ? pct(d.stats.h1_change_pct) + ' 1h' : ''}</span>`}</div>
       <div class="chart"><canvas id="cnd" style="height:260px"></canvas></div>
-      <div class="stats"><div><b>Market cap</b><span>${big(d.stats.market_cap_usd)}</span></div><div><b>Liquidity</b><span>${big(d.stats.liquidity_usd)}</span></div>
+      <div class="stats"><div><b>Market cap</b><span>${big(d.stats.market_cap_usd)}</span></div><div><b>Liquidity${d.stats.liquidity_source === 'curve' ? ' (bonding curve)' : ''}</b><span>${big(d.stats.liquidity_usd)}</span></div>
         <div><b>24h volume</b><span>${big(d.stats.volume_24h_usd)}</span></div><div><b>Holders</b><span>${d.stats.holders ?? 'n/a'}</span></div></div>
       ${pos ? `<div class="sec"><h2 style="font-size:17px">Your position · ${usd(pos.size_usd)} in · Executor</h2></div>
         <div class="card exitc"><div><b>Stop line</b>${px(ex.stop_line)}<br><small class="dn">-${ex.stop_pct}%</small></div><div><b>Trail line</b>${ex.trail_active ? px(ex.trail_line) : 'from +' + ex.trail_start_pct + '%'}<br><small class="up">trail ${ex.trail_pct}%</small></div><div><b>Timeout</b><span id="tleft">${tleft(ex.timeout_at)}</span><br><small>${tm(ex.timeout_at)}</small></div></div>` : ''}
@@ -283,20 +287,20 @@
   function auditorHTML(d) {
     const L = d.audit || [], name = d.symbol || d.name;
     if (!L.length) return `<div class="cname"><h1>${esc(name)}</h1>Auditor</div><div class="emptyrow">No coin taken apart yet</div><a class="cta" href="${esc(d.coin_url)}" target="_blank" rel="noopener">Open on FOMO</a>`;
-    const fail = L.find(l => l.pass === 0 && l.value_text !== 'not checked') || L.find(l => l.pass === 0);
+    const fail = L.find(l => isGate(l) && l.pass === 0 && l.value_text !== 'not checked') || L.find(l => isGate(l) && l.pass === 0);
     const size = d.signal && d.signal.size_usd;
     const en = S.account ? S.account.settings.auditor.enabled : true;
     return `<div class="cname"><h1>${esc(name)}</h1>Auditor · ${tm(L[0].ts)}${L[0].layer7_policy ? ' · layer 7 policy ' + esc(L[0].layer7_policy) : ''}</div>
       <div class="discs" id="discs">${L.map(() => '<div class="disc"></div>').join('')}</div>
-      <div class="verdict" id="verd" style="visibility:hidden">${fail ? `Rejected · ${esc(fail.name)} ${esc(fail.value_text)}<small>Grok Bot won't buy ${esc(name)}</small>` : `Cleared · 8/8 parts<small>${size ? 'Sent to Executor · ' + usd(size) : 'Sent to Executor'}</small>`}</div>
-      <div class="card" style="margin-top:14px">${L.map((l, i) => `<div class="lrow" data-l="${i}"><span>${l.layer}. ${esc(l.name)}</span><span class="v"><span class="${l.pass ? 'ok' : l.value_text === 'not checked' ? '' : 'no'}" style="visibility:hidden">${l.pass ? '✓' : l.value_text === 'not checked' ? '–' : '✕'}</span> ${esc(l.value_text)}</span></div>`).join('')}</div>
+      <div class="verdict" id="verd" style="visibility:hidden">${fail ? `Rejected · ${esc(fail.name)} ${esc(fail.value_text)}<small>Grok Bot won't buy ${esc(name)}</small>` : `Cleared · ${L.filter(isGate).length}/${L.filter(isGate).length} gates<small>${size ? 'Sent to Executor · ' + usd(size) : 'Sent to Executor'}</small>`}</div>
+      <div class="card" style="margin-top:14px">${L.map((l, i) => `<div class="lrow" data-l="${i}"><span>${l.layer}. ${esc(l.name)}${isGate(l) ? '' : ' <small class="tag">info</small>'}</span><span class="v"><span class="${!isGate(l) ? 'inf' : l.pass ? 'ok' : l.value_text === 'not checked' ? '' : 'no'}" style="visibility:hidden">${!isGate(l) ? '' : l.pass ? '✓' : l.value_text === 'not checked' ? '–' : '✕'}</span> ${esc(l.value_text)}</span></div>`).join('')}</div>
       ${(d.layer7_shadows || []).length ? `<div class="sec"><h2 style="font-size:17px">Layer 7 · all policies</h2></div><div class="card">${d.layer7_shadows.map(s => `<div class="lrow"><span>Policy ${esc(s.policy)}${s.is_active ? ' (live)' : ''}</span><span class="v ${s.pass ? 'ok' : 'no'}">${s.pass ? 'pass' : 'fail'} · ${esc(s.value_text || s.reason || '')}</span></div>`).join('')}</div>` : ''}
       <div class="card" style="margin-top:14px"><div class="set"><span class="k">Take apart before buying<small>auditor.enabled · change in Telegram</small></span><span class="sw ${en ? 'on' : ''}"></span></div></div>
       <a class="cta" href="${esc(d.coin_url)}" target="_blank" rel="noopener">Open on FOMO</a>`;
   }
   function runBeam(d, animate) {
-    const discs = [...document.querySelectorAll('#discs .disc')], L = d.audit || [], rows = document.querySelectorAll('.lrow[data-l] .ok,.lrow[data-l] .no');
-    const fin = i => { discs[i].classList.remove('scan'); if (L[i].value_text !== 'not checked') discs[i].classList.add(L[i].pass ? 'g' : 'r'); if (rows[i]) rows[i].style.visibility = 'visible'; };
+    const discs = [...document.querySelectorAll('#discs .disc')], L = d.audit || [], rows = L.map((_, i) => document.querySelector(`.lrow[data-l="${i}"] .v > span`));
+    const fin = i => { discs[i].classList.remove('scan'); const k = discClass(L[i]); if (k) discs[i].classList.add(k); if (rows[i]) rows[i].style.visibility = 'visible'; };
     if (!animate || reduced()) { L.forEach((_, i) => fin(i)); $('#verd').style.visibility = 'visible'; return; }
     let i = 0; const step = () => { if (i >= L.length) { $('#verd').style.visibility = 'visible'; return; } discs[i].classList.add('scan'); const k = i; setTimeout(() => { fin(k); i++; setTimeout(step, 150); }, 350); };
     step();
