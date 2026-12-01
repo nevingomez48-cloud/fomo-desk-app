@@ -4,7 +4,7 @@
   const LS = window.localStorage, $ = s => document.querySelector(s), view = $('#view'), sheet = $('#sheet');
   const AGENTS = [
     { id: 'scanner', name: 'Scanner', color: '#64d2ff' },
-    { id: 'auditor', name: 'Auditor', color: '#f5f5f7', ring: true },
+    { id: 'auditor', name: 'Auditor', color: '#f5f5f7', ring: true },  // ring = 1px outline on the dot, not the .ring score canvas
     { id: 'analyst', name: 'Analyst', color: '#ffd60a' },
     { id: 'executor', name: 'Executor', color: '#00d35a' },
     { id: 'risk', name: 'Risk', color: '#ff6b9a' },
@@ -143,7 +143,7 @@
 
   function agentChip(id) {
     const a = AGENT_BY[id] || { id: id || 'desk', name: id || 'Desk', color: '#636366' };
-    return `<span class="chip${a.ring ? ' ring' : ''}"><i style="background:${a.color}"></i>${esc(a.name)}</span>`;
+    return `<span class="chip${a.ring ? ' chip-ring' : ''}"><i style="background:${a.color}"></i>${esc(a.name)}</span>`;
   }
   function activityLegend() {
     return `<div class="legend" aria-label="Agent colors">${AGENTS.map(a => agentChip(a.id)).join('')}</div>`;
@@ -249,7 +249,7 @@
     const sub = fixIso(r.subtitle);
     const dn = (r.kind === 'stopped') || ((r.kind === 'shadow_sold' || r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold') && String(r.value).startsWith('-'));
     const up = r.kind === 'sold' || ((r.kind === 'shadow_sold' || r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold') && !String(r.value).startsWith('-'));
-    return `<li class="row" data-coin="${esc(r.mint || '')}" data-mode="${r.kind === 'rejected' && r.agent !== 'scanner' ? 'audit' : 'coin'}"><div class="ic${ag.ring ? ' ring' : ''}" style="background:${col}" title="${esc(ag.name || r.agent || '')}">${esc((r.coin || ag.name || '?')[0])}</div>
+    return `<li class="row" data-coin="${esc(r.mint || '')}" data-mode="${r.kind === 'rejected' && r.agent !== 'scanner' ? 'audit' : 'coin'}"><div class="ic${ag.ring ? ' chip-ring' : ''}" style="background:${col}" title="${esc(ag.name || r.agent || '')}">${esc((r.coin || ag.name || '?')[0])}</div>
       <div class="m"><div class="t">${esc(r.title)}</div><div class="s">${agentChip(r.agent || ag.id)} ${esc(sub)}${r.kind === 'bought' ? '' : ' · ' + tm(r.ts)}</div></div><div class="r ${up ? 'up' : dn ? 'dn' : ''}" style="${r.kind === 'rejected' ? 'color:var(--t2)' : ''}">${esc(r.kind === 'rejected' ? (r.agent === 'scanner' ? (r.value || 'Dropped') : 'Skipped') : r.value)}${r.mint ? chartBtn(r.chart_url, 'rchart') : ''}</div></li>`;
   }
 
