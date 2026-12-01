@@ -157,3 +157,11 @@ a{color:inherit;text-decoration:none}
 .chartrow{padding:12px var(--g) 96px}
 .chartbtn{display:flex;align-items:center;justify-content:center;height:48px;border-radius:24px;border:1px solid var(--green);color:var(--green);font-size:16px;font-weight:600}
 .rchart{display:block;margin-top:4px;font-size:12px;color:var(--cyan,#64d2ff);min-height:24px;line-height:24px}
+
+/* t34u: Activity box legend + per-agent color chips */
+.legend{display:flex;flex-wrap:wrap;gap:6px;padding:0 var(--g) 10px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--t2);padding:3px 8px;border-radius:999px;background:var(--c2);line-height:1.2}
+.chip i{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0}
+.chip.ring i,.ic.ring{box-shadow:0 0 0 1px #636366}
+.actbox .s{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.s .chip{padding:1px 6px;font-size:10px}

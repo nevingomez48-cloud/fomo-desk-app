@@ -3,9 +3,16 @@
   'use strict';
   const LS = window.localStorage, $ = s => document.querySelector(s), view = $('#view'), sheet = $('#sheet');
   const AGENTS = [
-    { id: 'scanner', name: 'Scanner', color: '#64d2ff' }, { id: 'auditor', name: 'Auditor', color: '#ffffff' },
-    { id: 'analyst', name: 'Analyst', color: '#ffd60a' }, { id: 'executor', name: 'Executor', color: '#00d35a' },
-    { id: 'risk', name: 'Risk', color: '#ff6b9a' }, { id: 'shadow', name: 'Shadow', color: '#bf5af2' }];
+    { id: 'scanner', name: 'Scanner', color: '#64d2ff' },
+    { id: 'auditor', name: 'Auditor', color: '#f5f5f7', ring: true },
+    { id: 'analyst', name: 'Analyst', color: '#ffd60a' },
+    { id: 'executor', name: 'Executor', color: '#00d35a' },
+    { id: 'risk', name: 'Risk', color: '#ff6b9a' },
+    { id: 'shadow', name: 'Shadow', color: '#bf5af2' },
+    { id: 'mayhem', name: 'Mayhem', color: '#ff9f0a' },
+    { id: 'mayhem_trench', name: 'Mayhem Trench', color: '#5e5ce6' },
+    { id: 'copy', name: 'Copy', color: '#00c7be' }];
+  const AGENT_BY = Object.fromEntries(AGENTS.map(a => [a.id, a]));
   const POLL_MS = 30000;
   const S = { tab: 'home', range: LS.getItem('range') || 'LIVE', head: null, state: null, chart: null, activity: null, agents: null, account: null,
     lastOk: null, err: null, retryAt: 0, coin: null, actPage: 1, installEvt: null, q: '' };
@@ -133,6 +140,27 @@
         ${(sh.by_rule || []).length ? `<ul class="feed" style="padding:0 16px">${sh.by_rule.map(b => `<li><span>${esc(b.rule)} <small style="color:var(--t3)">${b.trades} bought${b.skipped ? ' · ' + b.skipped + ' skipped' : ''}</small></span><span class="${b.realized_usd >= 0 ? 'up' : 'dn'}">${sUsd(b.realized_usd)}</span></li>`).join('')}</ul>` : '<div class="emptyrow">No rejected coin bought yet</div>'}
         <div class="tot"><span style="color:var(--t2)">Shadow P&amp;L (realized ${sUsd(sh.realized_usd || 0)})</span><b class="${tot > 0 ? 'up' : tot < 0 ? 'dn' : ''}">${sUsd(tot)}</b></div></div>`;
   }
+
+  function agentChip(id) {
+    const a = AGENT_BY[id] || { id: id || 'desk', name: id || 'Desk', color: '#636366' };
+    return `<span class="chip${a.ring ? ' ring' : ''}"><i style="background:${a.color}"></i>${esc(a.name)}</span>`;
+  }
+  function activityLegend() {
+    return `<div class="legend" aria-label="Agent colors">${AGENTS.map(a => agentChip(a.id)).join('')}</div>`;
+  }
+  function mayhemCard(mh, tr) {
+    if (!mh && !tr) return '';
+    const m = mh || {}, t = tr || {};
+    const mTot = (m.realized_usd || 0);
+    const tTot = (t.realized_usd || 0);
+    return `<div class="sec"><h2>Mayhem</h2><span class="note" style="padding:0">PAPER · SIMULATED · own $200 stacks</span></div>
+      <div class="card trial">
+        <div class="h"><span>Creator · min 0.06 SOL every 3 min · sell on first profit</span><span>${m.open || 0} open · ${m.created || 0} coins</span></div>
+        <div class="tot"><span style="color:var(--t2)">Creator P&amp;L · rewards ${usd(m.creator_rewards_usd || 0, 2)}</span><b class="${mTot > 0 ? 'up' : mTot < 0 ? 'dn' : ''}">${sUsd(mTot)}</b></div>
+        <div class="h" style="border-top:1px solid var(--sep)"><span>Trench · mcap ≥ $600 quiet · $20 ticket · first uptick</span><span>${t.open || 0} open · ${t.trades || 0} trades</span></div>
+        <div class="tot"><span style="color:var(--t2)">Trench P&amp;L${t.avg_slippage_pct != null ? ' · slip ' + t.avg_slippage_pct.toFixed(2) + '%' : ''}</span><b class="${tTot > 0 ? 'up' : tTot < 0 ? 'dn' : ''}">${sUsd(tTot)}</b></div>
+      </div>`;
+  }
   function home() {
     const st = S.state;
     if (!st) return navbar() + `<div class="balwrap">${sk(70, '70%', '8px 0')}${sk(20, '40%', '0 0 12px')}</div>${sk(220, 'auto', '0 0 12px')}${sk(120)}${sk(300)}`;
@@ -141,7 +169,7 @@
     const phases = tp.phases.map(p => `<div class="p ${p.policy === tp.active ? 'act' : ''}"><b>Policy ${p.policy}</b>
       <div class="v ${p.pnl_usd > 0 ? 'up' : p.pnl_usd < 0 ? 'dn' : ''}">${p.pnl_usd == null ? '–' : sUsd(p.pnl_usd)}</div>
       <small>${p.status === 'upcoming' ? 'starts ' + tm(p.planned_start) : p.status === 'active' ? 'until ' + tm(p.planned_end) : 'done'} · ${p.trades} trade${p.trades === 1 ? '' : 's'}</small></div>`).join('');
-    const rows = (S.activity ? S.activity.rows : []).slice(0, 5);
+    const rows = (S.activity ? S.activity.rows : []).slice(0, 8);
     return navbar() + `<div class="balwrap"><div class="balrow"><div class="bal" id="bal"></div>${paper ? '<span class="pill paper">PAPER</span>' : ''}</div>
       <div class="chg"><span class="${st.today_pct >= 0 ? 'up' : 'dn'}">${pct(st.today_pct)}</span> today
         ${st.multiplier != null ? `<span class="pill mult" style="margin-left:6px">${st.multiplier.toFixed(2)}×</span>` : ''}</div></div>
@@ -152,10 +180,12 @@
         <div class="ph">${phases}</div>
         <div class="tot"><span style="color:var(--t2)">Trial P&amp;L so far</span><b class="${tp.total_pnl_usd > 0 ? 'up' : tp.total_pnl_usd < 0 ? 'dn' : ''}">${sUsd(tp.total_pnl_usd)}</b></div></div>
       ${shadowCard(st.shadow)}
-      <div class="sec"><h2>Agents · ${AGENTS.filter(a => alive(a.id)).length} running</h2></div>
-      <div class="car">${AGENTS.map(agentCard).join('')}</div>
+      ${mayhemCard(st.mayhem, st.mayhem_trench)}
+      <div class="sec"><h2>Agents · ${AGENTS.filter(a => a.id !== 'copy' && alive(a.id)).length} running</h2></div>
+      <div class="car">${AGENTS.filter(a => a.id !== 'copy').map(agentCard).join('')}</div>
       <div class="sec"><h2>Activity</h2><button data-go="activity">See all</button></div>
-      <ul class="rows card">${rows.length ? rows.map(actRow).join('') : '<li class="emptyrow">Nothing yet tonight</li>'}</ul>
+      ${activityLegend()}
+      <ul class="rows card actbox">${rows.length ? rows.map(actRow).join('') : '<li class="emptyrow">Nothing yet tonight</li>'}</ul>
       ${st.open_positions.length ? `<div class="sec"><h2>Open positions</h2></div><ul class="rows card">${st.open_positions.map(p => `<li class="row" data-coin="${esc(p.mint)}"><div class="m"><div class="t">${esc(p.coin)}</div><div class="s">${usd(p.size_usd)} in · Policy ${esc(p.policy)}</div></div><div class="r ${p.unrealized_usd >= 0 ? 'up' : 'dn'}">${sUsd(p.unrealized_usd)}</div></li>`).join('')}</ul>` : ''}
       <p class="note">Updated ${tm(st.generated_at)} · refreshes about every ${Math.round((st.publish_every_s || 120) / 60)} min</p>`;
   }
@@ -194,6 +224,14 @@
       const top = (sh.by_rule || []).slice(0, 3);
       body = `<div class="pills"><span class="mp" style="color:var(--red)">stop -${sh.stop_pct ?? 5}%</span><span class="mp ${(sh.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(sh.realized_usd || 0)} realized</span></div>`
         + (top.length ? `<ul class="feed">${top.map(b => `<li><span>${esc(b.rule)}</span><span class="${b.realized_usd >= 0 ? 'up' : 'dn'}">${b.trades} · ${sUsd(b.realized_usd)}</span></li>`).join('')}</ul>` : '<div class="sub">Buys what the Auditor and Analyst reject</div>');
+    } else if (a.id === 'mayhem') {
+      const mh = st.mayhem || c || {};
+      big = `${mh.created || 0} coins`; sub = `${mh.label || 'MAYHEM PAPER'} · ${usd(mh.equity ?? mh.start_stack)} · ${mh.open || 0} open`;
+      body = `<div class="pills"><span class="mp">SIMULATED</span><span class="mp ${(mh.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(mh.realized_usd || 0)}</span><span class="mp">rewards ${usd(mh.creator_rewards_usd || 0, 2)}</span></div><div class="sub">Creates a Mayhem coin every 3 min at the 0.06 SOL minimum, sells all on first profit</div>`;
+    } else if (a.id === 'mayhem_trench') {
+      const tr = st.mayhem_trench || c || {};
+      big = `${tr.trades || 0} paper trades`; sub = `${tr.label || 'MAYHEM TRENCH PAPER'} · ${usd(tr.equity ?? tr.start_stack)} · ${tr.open || 0} open`;
+      body = `<div class="pills"><span class="mp">ticket ${usd(tr.ticket_usd || 20)}</span><span class="mp ${(tr.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(tr.realized_usd || 0)}</span>${tr.avg_slippage_pct != null ? `<span class="mp">slip ${tr.avg_slippage_pct.toFixed(2)}%</span>` : ''}</div><div class="sub">Reactivates quiet Mayhem coins with mcap ≥ $600, sells all on first uptick</div>`;
     } else {
       big = 'Guarding'; sub = c.open ? `${c.open} open position${c.open > 1 ? 's' : ''}` : (c.last_exit ? `${c.last_exit.reason === 'stop' ? 'Stopped' : 'Trailed out'} · ${esc(c.last_exit.coin)} ${sUsd(c.last_exit.pnl_usd)}` : 'No open positions');
       body = `<div class="pills"><span class="mp" style="color:var(--red)">stop -${c.stop_pct}%</span><span class="mp" style="color:var(--green)">trail ${c.trail_pct}%</span></div>`;
@@ -206,16 +244,19 @@
   const SOC_NAME = { x: 'X', telegram: 'Telegram', website: 'Website' };
   const socialsHTML = list => `<div class="socials"><b>Socials</b>${(list || []).filter(x => href(x.url)).map(x => `<a href="${href(x.url)}" target="_blank" rel="noopener noreferrer">${esc(SOC_NAME[x.type] || x.type)}</a>`).join('') || '<span>none</span>'}</div>`;
   function actRow(r) {
-    const col = { bought: '#0a84ff', sold: '#00d35a', stopped: '#ff453a', rejected: '#636366', shadow_bought: '#bf5af2', shadow_sold: '#bf5af2' }[r.kind] || '#636366';
+    const ag = AGENT_BY[r.agent] || AGENT_BY[{ bought: 'executor', sold: 'risk', stopped: 'risk', rejected: 'auditor', shadow_bought: 'shadow', shadow_sold: 'shadow' }[r.kind]] || { color: '#636366', name: r.agent || '', ring: false };
+    const col = ag.color;
     const sub = fixIso(r.subtitle);
-    return `<li class="row" data-coin="${esc(r.mint || '')}" data-mode="${r.kind === 'rejected' ? 'audit' : 'coin'}"><div class="ic" style="background:${col}">${esc((r.coin || '?')[0])}</div>
-      <div class="m"><div class="t">${esc(r.title)}</div><div class="s">${esc(sub)}${r.kind === 'bought' ? '' : ' · ' + tm(r.ts)}</div></div><div class="r ${r.kind === 'sold' ? 'up' : r.kind === 'stopped' ? 'dn' : r.kind === 'shadow_sold' ? (String(r.value).startsWith('-') ? 'dn' : 'up') : ''}" style="${r.kind === 'rejected' ? 'color:var(--t2)' : ''}">${esc(r.kind === 'rejected' ? 'Skipped' : r.value)}${r.mint ? chartBtn(r.chart_url, 'rchart') : ''}</div></li>`;
+    const dn = (r.kind === 'stopped') || ((r.kind === 'shadow_sold' || r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold') && String(r.value).startsWith('-'));
+    const up = r.kind === 'sold' || ((r.kind === 'shadow_sold' || r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold') && !String(r.value).startsWith('-'));
+    return `<li class="row" data-coin="${esc(r.mint || '')}" data-mode="${r.kind === 'rejected' && r.agent !== 'scanner' ? 'audit' : 'coin'}"><div class="ic${ag.ring ? ' ring' : ''}" style="background:${col}" title="${esc(ag.name || r.agent || '')}">${esc((r.coin || ag.name || '?')[0])}</div>
+      <div class="m"><div class="t">${esc(r.title)}</div><div class="s">${agentChip(r.agent || ag.id)} ${esc(sub)}${r.kind === 'bought' ? '' : ' · ' + tm(r.ts)}</div></div><div class="r ${up ? 'up' : dn ? 'dn' : ''}" style="${r.kind === 'rejected' ? 'color:var(--t2)' : ''}">${esc(r.kind === 'rejected' ? (r.agent === 'scanner' ? (r.value || 'Dropped') : 'Skipped') : r.value)}${r.mint ? chartBtn(r.chart_url, 'rchart') : ''}</div></li>`;
   }
 
   // ---------- AGENTS TAB
   function agentsTab() {
     if (!S.state || !S.agents) return `<div class="sec"><h2>Agents</h2></div>${sk(200)}${sk(200)}${sk(200)}`;
-    return `<div class="sec"><h2>Agents</h2></div>` + AGENTS.map(a => {
+    return `<div class="sec"><h2>Agents</h2></div>` + AGENTS.filter(a => a.id !== 'copy').map(a => {
       const c = S.state.agents[a.id] || {}, d = S.agents.decisions[a.id] || [];
       const riskLocked = a.id === 'risk' && S.state.open_positions.length;
       return `<div class="card agent"><div class="hd"><i style="width:10px;height:10px;border-radius:50%;background:${alive(a.id) ? '#00d35a' : '#636366'}"></i><span class="nm">${a.name}</span>
@@ -230,12 +271,12 @@
     if (!S.activity) return `<div class="sec"><h2>Activity</h2></div>${sk(400)}`;
     const rows = S.activity.rows.slice(0, 30 * S.actPage);
     LS.setItem('seen_act', S.activity.rows.length ? S.activity.rows[0].id : 0);
-    return `<div class="sec"><h2>Activity</h2></div><ul class="rows card">${rows.length ? rows.map(actRow).join('') : '<li class="emptyrow">Nothing yet tonight</li>'}</ul>
+    return `<div class="sec"><h2>Activity</h2></div>${activityLegend()}<ul class="rows card actbox">${rows.length ? rows.map(actRow).join('') : '<li class="emptyrow">Nothing yet tonight</li>'}</ul>
       ${S.activity.rows.length > rows.length ? `<div style="text-align:center;padding:12px"><button class="link" data-act="more" style="min-height:44px">Load 30 more</button></div>` : ''}`;
   }
 
   // ---------- ACCOUNT
-  const GROUPS = ['scanner', 'auditor', 'analyst', 'executor', 'risk', 'shadow', 'desk'];
+  const GROUPS = ['scanner', 'auditor', 'analyst', 'executor', 'risk', 'shadow', 'mayhem', 'mayhem_trench', 'desk'];
   function flat(o, p = '') { return Object.entries(o || {}).flatMap(([k, v]) => v && typeof v === 'object' && !Array.isArray(v) ? flat(v, p + k + '.') : [[p + k, v]]); }
   function accountTab() {
     const a = S.account; if (!a) return `<div class="sec"><h2>Account</h2></div>${sk(160)}${sk(300)}`;
