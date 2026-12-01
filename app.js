@@ -5,7 +5,7 @@
   const AGENTS = [
     { id: 'scanner', name: 'Scanner', color: '#64d2ff' }, { id: 'auditor', name: 'Auditor', color: '#ffffff' },
     { id: 'analyst', name: 'Analyst', color: '#ffd60a' }, { id: 'executor', name: 'Executor', color: '#00d35a' },
-    { id: 'risk', name: 'Risk', color: '#ff6b9a' }];
+    { id: 'risk', name: 'Risk', color: '#ff6b9a' }, { id: 'shadow', name: 'Shadow', color: '#bf5af2' }];
   const POLL_MS = 30000;
   const S = { tab: 'home', range: LS.getItem('range') || 'LIVE', head: null, state: null, chart: null, activity: null, agents: null, account: null,
     lastOk: null, err: null, retryAt: 0, coin: null, actPage: 1, installEvt: null, q: '' };
@@ -124,6 +124,15 @@
       case '1W': return [now - 168 * H, now]; default: return [Math.min(first, now - H), now];
     }
   }
+  // t28u: Shadow agent's own paper P&L (separate stack; not in the trial totals above)
+  function shadowCard(sh) {
+    if (!sh) return '';
+    const tot = (sh.realized_usd || 0) + (sh.unrealized_usd || 0);
+    return `<div class="sec"><h2>Shadow</h2><span class="note" style="padding:0">SHADOW PAPER · own ${usd(sh.start_stack)} stack</span></div>
+      <div class="card trial"><div class="h"><span>Buys coins the Auditor or Analyst rejected · stop -${sh.stop_pct ?? 5}%</span><span>${sh.open || 0} open</span></div>
+        ${(sh.by_rule || []).length ? `<ul class="feed" style="padding:0 16px">${sh.by_rule.map(b => `<li><span>${esc(b.rule)} <small style="color:var(--t3)">${b.trades} bought${b.skipped ? ' · ' + b.skipped + ' skipped' : ''}</small></span><span class="${b.realized_usd >= 0 ? 'up' : 'dn'}">${sUsd(b.realized_usd)}</span></li>`).join('')}</ul>` : '<div class="emptyrow">No rejected coin bought yet</div>'}
+        <div class="tot"><span style="color:var(--t2)">Shadow P&amp;L (realized ${sUsd(sh.realized_usd || 0)})</span><b class="${tot > 0 ? 'up' : tot < 0 ? 'dn' : ''}">${sUsd(tot)}</b></div></div>`;
+  }
   function home() {
     const st = S.state;
     if (!st) return navbar() + `<div class="balwrap">${sk(70, '70%', '8px 0')}${sk(20, '40%', '0 0 12px')}</div>${sk(220, 'auto', '0 0 12px')}${sk(120)}${sk(300)}`;
@@ -142,6 +151,7 @@
       <div class="card trial"><div class="h"><span>${act ? `Policy ${act.policy} · ${tm(act.started_at)} – ${tm(act.planned_end)}` : 'A → B → C, 6 hours each'}</span><span>${st.accepting_entries ? 'taking entries' : 'no new entries'}</span></div>
         <div class="ph">${phases}</div>
         <div class="tot"><span style="color:var(--t2)">Trial P&amp;L so far</span><b class="${tp.total_pnl_usd > 0 ? 'up' : tp.total_pnl_usd < 0 ? 'dn' : ''}">${sUsd(tp.total_pnl_usd)}</b></div></div>
+      ${shadowCard(st.shadow)}
       <div class="sec"><h2>Agents · ${AGENTS.filter(a => alive(a.id)).length} running</h2></div>
       <div class="car">${AGENTS.map(agentCard).join('')}</div>
       <div class="sec"><h2>Activity</h2><button data-go="activity">See all</button></div>
@@ -178,6 +188,12 @@
     } else if (a.id === 'executor') {
       big = `${c.trades} trades`; sub = c.last ? `${usd(c.last.size_usd)} · ${(c.last.stack_pct || 0).toFixed(1)}% of stack` : `${c.stack_pct}% of stack per ticket`;
       body = c.last ? `<div class="sub">${c.last.status === 'filled' ? '✓ Filled' : esc(c.last.status)} · ${esc(c.last.coin)}</div><div class="bar"><i style="width:${c.last.status === 'filled' ? 100 : 0}%"></i></div>` : '<div class="sub">No signal yet</div>';
+    } else if (a.id === 'shadow') {
+      const sh = st.shadow || {};
+      big = `${sh.trades || 0} paper trades`; sub = `SHADOW PAPER · ${sh.equity != null ? usd(sh.equity) : usd(sh.start_stack)} · ${sh.open || 0} open`;
+      const top = (sh.by_rule || []).slice(0, 3);
+      body = `<div class="pills"><span class="mp" style="color:var(--red)">stop -${sh.stop_pct ?? 5}%</span><span class="mp ${(sh.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(sh.realized_usd || 0)} realized</span></div>`
+        + (top.length ? `<ul class="feed">${top.map(b => `<li><span>${esc(b.rule)}</span><span class="${b.realized_usd >= 0 ? 'up' : 'dn'}">${b.trades} · ${sUsd(b.realized_usd)}</span></li>`).join('')}</ul>` : '<div class="sub">Buys what the Auditor and Analyst reject</div>');
     } else {
       big = 'Guarding'; sub = c.open ? `${c.open} open position${c.open > 1 ? 's' : ''}` : (c.last_exit ? `${c.last_exit.reason === 'stop' ? 'Stopped' : 'Trailed out'} · ${esc(c.last_exit.coin)} ${sUsd(c.last_exit.pnl_usd)}` : 'No open positions');
       body = `<div class="pills"><span class="mp" style="color:var(--red)">stop -${c.stop_pct}%</span><span class="mp" style="color:var(--green)">trail ${c.trail_pct}%</span></div>`;
@@ -190,10 +206,10 @@
   const SOC_NAME = { x: 'X', telegram: 'Telegram', website: 'Website' };
   const socialsHTML = list => `<div class="socials"><b>Socials</b>${(list || []).filter(x => href(x.url)).map(x => `<a href="${href(x.url)}" target="_blank" rel="noopener noreferrer">${esc(SOC_NAME[x.type] || x.type)}</a>`).join('') || '<span>none</span>'}</div>`;
   function actRow(r) {
-    const col = { bought: '#0a84ff', sold: '#00d35a', stopped: '#ff453a', rejected: '#636366' }[r.kind] || '#636366';
+    const col = { bought: '#0a84ff', sold: '#00d35a', stopped: '#ff453a', rejected: '#636366', shadow_bought: '#bf5af2', shadow_sold: '#bf5af2' }[r.kind] || '#636366';
     const sub = fixIso(r.subtitle);
     return `<li class="row" data-coin="${esc(r.mint || '')}" data-mode="${r.kind === 'rejected' ? 'audit' : 'coin'}"><div class="ic" style="background:${col}">${esc((r.coin || '?')[0])}</div>
-      <div class="m"><div class="t">${esc(r.title)}</div><div class="s">${esc(sub)}${r.kind === 'bought' ? '' : ' · ' + tm(r.ts)}</div></div><div class="r ${r.kind === 'sold' ? 'up' : r.kind === 'stopped' ? 'dn' : ''}" style="${r.kind === 'rejected' ? 'color:var(--t2)' : ''}">${esc(r.kind === 'rejected' ? 'Skipped' : r.value)}${r.mint ? chartBtn(r.chart_url, 'rchart') : ''}</div></li>`;
+      <div class="m"><div class="t">${esc(r.title)}</div><div class="s">${esc(sub)}${r.kind === 'bought' ? '' : ' · ' + tm(r.ts)}</div></div><div class="r ${r.kind === 'sold' ? 'up' : r.kind === 'stopped' ? 'dn' : r.kind === 'shadow_sold' ? (String(r.value).startsWith('-') ? 'dn' : 'up') : ''}" style="${r.kind === 'rejected' ? 'color:var(--t2)' : ''}">${esc(r.kind === 'rejected' ? 'Skipped' : r.value)}${r.mint ? chartBtn(r.chart_url, 'rchart') : ''}</div></li>`;
   }
 
   // ---------- AGENTS TAB
@@ -219,7 +235,7 @@
   }
 
   // ---------- ACCOUNT
-  const GROUPS = ['scanner', 'auditor', 'analyst', 'executor', 'risk', 'desk'];
+  const GROUPS = ['scanner', 'auditor', 'analyst', 'executor', 'risk', 'shadow', 'desk'];
   function flat(o, p = '') { return Object.entries(o || {}).flatMap(([k, v]) => v && typeof v === 'object' && !Array.isArray(v) ? flat(v, p + k + '.') : [[p + k, v]]); }
   function accountTab() {
     const a = S.account; if (!a) return `<div class="sec"><h2>Account</h2></div>${sk(160)}${sk(300)}`;
@@ -232,6 +248,7 @@
     return `<div class="sec"><h2>Account</h2></div>
       <div class="card"><div class="set"><span class="k">Mode</span><span class="seg"><span class="${a.mode === 'PAPER' ? 'on' : ''}">PAPER</span><span class="${a.mode === 'LIVE' ? 'on' : ''}">LIVE</span></span></div>
         <div class="set"><span class="k">Stack</span><span class="v">${usd(a.stack)}</span></div>
+        ${S.state && S.state.shadow ? `<div class="set"><span class="k">Shadow stack<small>SHADOW PAPER · separate from the desk</small></span><span class="v">${usd(S.state.shadow.equity ?? S.state.shadow.start_stack)} · ${sUsd((S.state.shadow.realized_usd || 0) + (S.state.shadow.unrealized_usd || 0))}</span></div>` : ''}
         <a class="set" href="${esc(a.profile_url)}" target="_blank" rel="noopener"><span class="k">Your FOMO profile<small>@${esc(a.fomo_handle)}</small></span><span class="chev">›</span></a>
         <button class="set" style="width:100%;text-align:left" data-act="invite"><span class="k">Invite a friend</span><span class="chev">›</span></button></div>
       <p class="note">Mode switch: send “live” to @NevGrokBot and type LIVE to confirm. The app is read-only on this hosting.</p>
