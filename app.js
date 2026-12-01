@@ -285,6 +285,7 @@
   const isGate = l => l.gated == null ? GATES.includes(l.layer) : !!l.gated;
   const discClass = l => !isGate(l) ? 'i' : l.value_text === 'not checked' ? '' : l.pass ? 'g' : 'r';
   function shield(d) { const L = (d.audit || []).filter(isGate); if (!L.length) return ''; const n = L.filter(l => l.pass).length; return `<span class="shield ${n === L.length ? '' : 'bad'}">${n}/${L.length}</span>`; }
+  const scanRule = k => S.account && S.account.settings && S.account.settings.scanner ? S.account.settings.scanner[k] : null;  // t30u
   function coinHTML(d) {
     const pos = d.position, ex = d.exit;
     const since = pos && d.price && pos.entry_price ? (d.price / pos.entry_price - 1) * 100 : null;
@@ -292,8 +293,8 @@
       <div class="price">${px(d.price)}</div>
       <div class="chg" style="padding:0 16px">${since != null ? `<span class="${since >= 0 ? 'up' : 'dn'}">${since >= 0 ? '▲' : '▼'} ${Math.abs(since).toFixed(2)}% since entry</span>` : `<span>${d.stats.h1_change_pct != null ? pct(d.stats.h1_change_pct) + ' 1h' : ''}</span>`}</div>
       <div class="chart"><canvas id="cnd" style="height:260px"></canvas></div>
-      <div class="stats"><div><b>Market cap</b><span>${big(d.stats.market_cap_usd)}</span></div><div><b>Liquidity${d.stats.liquidity_source === 'curve' ? ' (bonding curve)' : ''}</b><span>${big(d.stats.liquidity_usd)}</span></div>
-        <div><b>24h volume</b><span>${big(d.stats.volume_24h_usd)}</span></div><div><b>Holders</b><span>${d.stats.holders ?? 'n/a'}</span></div></div>
+      <div class="stats"><div><b>Market cap <small style="color:var(--t3)">max ${big(scanRule('max_mcap_usd') ?? 6000)}</small></b><span>${big(d.stats.market_cap_usd)}</span></div><div><b>Liquidity${d.stats.liquidity_source === 'curve' ? ' (bonding curve)' : ''}</b><span>${big(d.stats.liquidity_usd)}</span></div>
+        <div><b>Buys 1h <small style="color:var(--t3)">need ${scanRule('min_buys') ?? 20}</small></b><span>${d.stats.buys_h1 ?? 'n/a'}</span></div><div><b>Holders</b><span>${d.stats.holders ?? 'n/a'}</span></div></div>
       ${socialsHTML(d.socials)}
       <div class="chartrow">${chartBtn(d.chart_url)}</div>
       ${pos ? `<div class="sec"><h2 style="font-size:17px">Your position · ${usd(pos.size_usd)} in · Executor</h2></div>
