@@ -171,7 +171,7 @@
       const L = c.last ? c.last.layers : [];
       const failed = L.find(l => isGate(l) && l.pass === 0 && l.value_text !== 'not checked');
       body = `<div class="strips">${L.map(l => `<div class="${discClass(l)}"></div>`).join('')}</div>
-        <div class="sub">${c.last ? (failed ? esc(c.last.coin) + ' · ' + esc(failed.name) + ' ' + esc(failed.value_text) : esc(c.last.coin) + ' · 4/4 gates → Executor') : 'No coin taken apart yet'}</div>`;
+        <div class="sub">${c.last ? (failed ? esc(c.last.coin) + ' · ' + esc(failed.name) + ' ' + esc(failed.value_text) : esc(c.last.coin) + ' · 3/3 gates → Executor') : 'No coin taken apart yet'}</div>`;
     } else if (a.id === 'analyst') {
       big = 'Scoring'; sub = c.last ? `${esc(c.last.coin)} · ${c.last.pass ? 'pass' : 'reject'}` : `${c.mode} mode · nothing scored yet`;
       body = `<canvas class="ring" data-ring="${c.last && c.last.score != null ? c.last.score : ''}"></canvas>`;
@@ -264,7 +264,7 @@
     if (c.mode === 'coin') drawCandles(d); else if ((d.audit || []).length) runBeam(d, animate);
   }
   // t25u: gate layers 3 dev, 4 top 10, 6 age, 7 bundled; the rest are info (yes/no, counts)
-  const GATES = [3, 4, 6, 7];
+  const GATES = [3, 4, 7];  // t29u: pool age (6) is info only
   const isGate = l => l.gated == null ? GATES.includes(l.layer) : !!l.gated;
   const discClass = l => !isGate(l) ? 'i' : l.value_text === 'not checked' ? '' : l.pass ? 'g' : 'r';
   function shield(d) { const L = (d.audit || []).filter(isGate); if (!L.length) return ''; const n = L.filter(l => l.pass).length; return `<span class="shield ${n === L.length ? '' : 'bad'}">${n}/${L.length}</span>`; }
