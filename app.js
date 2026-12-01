@@ -184,11 +184,16 @@
     }
     return `<div class="ac"><div class="an"><i style="background:${alive(a.id) ? a.color : '#636366'}"></i>${a.name}</div><div class="big" style="color:${a.color}">${big}</div><div class="sub">${sub}</div><div class="body">${body}</div></div>`;
   }
+  // t26u/t27u: only http(s) links ever reach an href (socials are creator-supplied).
+  const href = u => (typeof u === 'string' && /^https?:\/\//i.test(u)) ? esc(u) : '';
+  const chartBtn = (u, cls = 'chartbtn') => href(u) ? `<a class="${cls}" href="${href(u)}" target="_blank" rel="noopener noreferrer">Live chart ↗</a>` : '';
+  const SOC_NAME = { x: 'X', telegram: 'Telegram', website: 'Website' };
+  const socialsHTML = list => `<div class="socials"><b>Socials</b>${(list || []).filter(x => href(x.url)).map(x => `<a href="${href(x.url)}" target="_blank" rel="noopener noreferrer">${esc(SOC_NAME[x.type] || x.type)}</a>`).join('') || '<span>none</span>'}</div>`;
   function actRow(r) {
     const col = { bought: '#0a84ff', sold: '#00d35a', stopped: '#ff453a', rejected: '#636366' }[r.kind] || '#636366';
     const sub = fixIso(r.subtitle);
     return `<li class="row" data-coin="${esc(r.mint || '')}" data-mode="${r.kind === 'rejected' ? 'audit' : 'coin'}"><div class="ic" style="background:${col}">${esc((r.coin || '?')[0])}</div>
-      <div class="m"><div class="t">${esc(r.title)}</div><div class="s">${esc(sub)}${r.kind === 'bought' ? '' : ' · ' + tm(r.ts)}</div></div><div class="r ${r.kind === 'sold' ? 'up' : r.kind === 'stopped' ? 'dn' : ''}" style="${r.kind === 'rejected' ? 'color:var(--t2)' : ''}">${esc(r.kind === 'rejected' ? 'Skipped' : r.value)}</div></li>`;
+      <div class="m"><div class="t">${esc(r.title)}</div><div class="s">${esc(sub)}${r.kind === 'bought' ? '' : ' · ' + tm(r.ts)}</div></div><div class="r ${r.kind === 'sold' ? 'up' : r.kind === 'stopped' ? 'dn' : ''}" style="${r.kind === 'rejected' ? 'color:var(--t2)' : ''}">${esc(r.kind === 'rejected' ? 'Skipped' : r.value)}${r.mint ? chartBtn(r.chart_url, 'rchart') : ''}</div></li>`;
   }
 
   // ---------- AGENTS TAB
@@ -272,6 +277,8 @@
       <div class="chart"><canvas id="cnd" style="height:260px"></canvas></div>
       <div class="stats"><div><b>Market cap</b><span>${big(d.stats.market_cap_usd)}</span></div><div><b>Liquidity${d.stats.liquidity_source === 'curve' ? ' (bonding curve)' : ''}</b><span>${big(d.stats.liquidity_usd)}</span></div>
         <div><b>24h volume</b><span>${big(d.stats.volume_24h_usd)}</span></div><div><b>Holders</b><span>${d.stats.holders ?? 'n/a'}</span></div></div>
+      ${socialsHTML(d.socials)}
+      <div class="chartrow">${chartBtn(d.chart_url)}</div>
       ${pos ? `<div class="sec"><h2 style="font-size:17px">Your position · ${usd(pos.size_usd)} in · Executor</h2></div>
         <div class="card exitc"><div><b>Stop line</b>${px(ex.stop_line)}<br><small class="dn">-${ex.stop_pct}%</small></div><div><b>Trail line</b>${ex.trail_active ? px(ex.trail_line) : 'from +' + ex.trail_start_pct + '%'}<br><small class="up">trail ${ex.trail_pct}%</small></div><div><b>Timeout</b><span id="tleft">${tleft(ex.timeout_at)}</span><br><small>${tm(ex.timeout_at)}</small></div></div>` : ''}
       ${d.last_closed && !pos ? `<p class="note">Last trade: ${esc(d.last_closed.exit_reason)} · ${sUsd(d.last_closed.pnl_usd)}</p>` : ''}
@@ -315,6 +322,7 @@
     if (S.searching) { const q = $('#q'); q.oninput = () => { S.q = q.value; searchResults(); }; searchResults(); }
   }
   document.addEventListener('click', async e => {
+    if (e.target.closest('a[href^="http"]')) return;  // Live chart / socials / FOMO links open normally
     const t = e.target.closest('[data-tab],[data-go],[data-range],[data-coin],[data-act],[data-settings]'); if (!t) return;
     if (t.dataset.tab || t.dataset.go) { S.tab = t.dataset.tab || t.dataset.go; S.searching = false; sheet.hidden = true; S.coin = null; render(true); scrollTo(0, 0); }
     else if (t.dataset.range) { S.range = t.dataset.range; LS.setItem('range', S.range); render(true); }

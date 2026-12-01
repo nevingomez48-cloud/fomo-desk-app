@@ -148,3 +148,12 @@ a{color:inherit;text-decoration:none}
 .strips .i{background:rgba(100,210,255,.28)}
 .disc.i{background:rgba(100,210,255,.3)}
 .lrow .tag{font-size:11px;color:var(--cyan);border:1px solid rgba(100,210,255,.4);border-radius:6px;padding:0 5px;margin-left:4px}
+
+/* t26u socials + t27u Live chart */
+.socials{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px var(--g) 0;font-size:15px}
+.socials b{color:var(--t2);font-weight:500;margin-right:4px}
+.socials a{color:var(--cyan,#64d2ff);border:1px solid rgba(100,210,255,.4);border-radius:14px;padding:4px 12px;min-height:32px;display:inline-flex;align-items:center}
+.socials span{color:var(--t2)}
+.chartrow{padding:12px var(--g) 96px}
+.chartbtn{display:flex;align-items:center;justify-content:center;height:48px;border-radius:24px;border:1px solid var(--green);color:var(--green);font-size:16px;font-weight:600}
+.rchart{display:block;margin-top:4px;font-size:12px;color:var(--cyan,#64d2ff);min-height:24px;line-height:24px}
