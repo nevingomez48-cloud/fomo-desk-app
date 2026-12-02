@@ -22,6 +22,7 @@
   const POLL_MS = 30000;
   const S = { tab: 'home', range: LS.getItem('range') || 'LIVE', head: null, state: null, chart: null, activity: null, agents: null, account: null,
     agentCharts: null, chartAgent: LS.getItem('chartAgent') || 'copy', chartMint: LS.getItem('chartMint') || '', ccIv: LS.getItem('ccIv') || 'auto', ccMode: LS.getItem('ccMode') || 'mcap',
+    live: { status: 'off', at: 0, lat: [], px: null }, liveEv: [],
     lastOk: null, err: null, retryAt: 0, coin: null, actPage: 1, installEvt: null, q: '' };
 
   // ---------- secret link: #d=DATA_PATH&t=APP_TOKEN (fragment never reaches the server)
@@ -102,6 +103,8 @@
         const [st, ch, ac, ag, acc, acs] = await Promise.all(['state', 'chart', 'activity', 'agents', 'account', 'agent_charts'].map(l => get(l).catch(e => l === 'agent_charts' ? { agents: [] } : Promise.reject(e))));
         Object.assign(S, { state: st, chart: ch, activity: ac, agents: ag, account: acc, agentCharts: acs });
         if (S.coin && S.coin.mint) await openCoin(S.coin.mint, S.coin.mode, true);
+        replayLive();
+        startLive();
         render();
       }
       S.err = null; S.lastOk = Date.now();
@@ -115,6 +118,7 @@
     const unread = S.activity && S.activity.rows.length && S.activity.rows[0].id > +(LS.getItem('seen_act') || 0);
     return `<div class="nav"><button class="av" data-go="account" aria-label="Account">${esc(h[0].toUpperCase())}</button>
       <button class="ttl" data-go="agents">Grok Bot ›</button>
+      <span class="livebadge" id="livebadge" aria-live="off"></span>
       <button class="ibtn" data-act="search" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
       <button class="ibtn" data-act="bell" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>${unread ? '<i class="dot"></i>' : ''}</button></div>
       ${S.searching ? `<div class="search"><input id="q" placeholder="Name, symbol or mint" value="${esc(S.q)}" autocomplete="off"></div><ul class="rows card" id="qres"></ul>` : ''}`;
@@ -159,6 +163,89 @@
       </div>`;
   }
 
+
+  // ---------- live feed (t51u/t52u): box -> encrypted relay -> here in ~1 s; Pages data (~2 min) is the fallback
+  const liveOk = () => S.live.at && Date.now() - S.live.at < 25000;
+  function updateBadge() {
+    const el = document.getElementById('livebadge'); if (!el) return;
+    const ok = liveOk(), lat = S.live.lat;
+    const med = lat.length ? [...lat].sort((a, b) => a - b)[lat.length >> 1] : null;
+    el.className = 'livebadge ' + (ok ? 'on' : 'off');
+    el.textContent = ok ? 'LIVE' : 'DELAYED';
+    el.title = ok ? `Live feed${med != null ? ' · median ' + (med / 1000).toFixed(1) + 's' : ''}` : 'Live feed down · using the 2-minute refresh';
+    const f = document.getElementById('cc-feed');
+    if (f) { const P = S.px; f.textContent = P ? (P.status === 'live' ? `price ${((Date.now() - P.okAt) / 1000).toFixed(1)}s ago` : P.status) : ''; }
+  }
+  setInterval(updateBadge, 1000);
+  let softT = 0;
+  function soft(tabs) { clearTimeout(softT); softT = setTimeout(() => { if (tabs.includes(S.tab) && !S.searching && !S.coin) { render(false); } S.live.renderedAt = Date.now(); }, 60); }
+  function liveAgent(id) { return ((S.agentCharts || {}).agents || []).find(a => a.id === id); }
+  function liveRecord(kind, srcTs, srv, env) {
+    const shown = Date.now();
+    const l = { kind, src: srcTs ? Date.parse(srcTs) : null, srv, recv: env.recv, shown };
+    S.live.lat.push(shown - srv); if (S.live.lat.length > 40) S.live.lat.shift();
+    (window.__liveLat = window.__liveLat || []).push(l);
+  }
+  function applyLive(ev, env) {
+    if (ev.t === 'hb') { if (Math.abs(Date.now() - env.ts) < 30000) { S.live.at = Date.now(); S.live.status = 'live'; updateBadge(); } return; }
+    if (Math.abs(Date.now() - env.ts) < 30000) S.live.at = Date.now();
+    S.liveEv.push([ev, env.ts]); if (S.liveEv.length > 300) S.liveEv.shift();
+    const when = ev.srv || env.ts;
+    if (ev.t === 'act') {
+      if (S.activity && !S.activity.rows.some(r => r.id === ev.row.id)) {
+        S.activity.rows.unshift(ev.row);
+        S.activity.rows.sort((a, b) => String(b.ts).localeCompare(String(a.ts)) || b.id - a.id);
+        soft(['home', 'activity']);
+        requestAnimationFrame(() => requestAnimationFrame(() => liveRecord('act', ev.src_ts, when, env)));
+      }
+    } else if (ev.t === 'mark') {
+      const ag = liveAgent(ev.agent), coin = ag && ag.coins.find(c => c.mint === ev.mint);
+      const m = ev.mark;
+      if (coin && !coin.marks.some(x => x.t === m.t && x.kind === m.kind && x.v === m.v)) {
+        coin.marks.push(m);
+        const ep = Date.parse(m.t) / 1000;
+        if (m.v) coin.ticks.push([ep, m.v, ev.usd || 0, /^(entry|initials|tp|exit|sell)$/.test(m.kind) ? 1 : 0]);
+        if (S.cc && S.ccCoin === ev.mint && S.ccAgent === ev.agent) { S.cc.addMarks([m]); if (m.v) S.cc.live(ep, m.v, ev.usd || 0); requestAnimationFrame(() => requestAnimationFrame(() => liveRecord('mark', ev.src_ts, when, env))); }
+        else liveRecord('mark', ev.src_ts, when, env);
+      }
+    } else if (ev.t === 'coin') {
+      const ag = liveAgent(ev.agent);
+      if (ag) {
+        const i = ag.coins.findIndex(c => c.mint === ev.coin.mint);
+        if (i >= 0) { const old = ag.coins[i]; ag.coins[i] = Object.assign({}, old, ev.coin, { marks: mergeBy(old.marks, ev.coin.marks), ticks: old.ticks.length > ev.coin.ticks.length ? old.ticks : ev.coin.ticks }); }
+        else ag.coins.unshift(ev.coin);
+        soft(['home', 'charts']);
+      }
+    } else if (ev.t === 'agent') {
+      const ag = liveAgent(ev.agent);
+      if (ag) { Object.assign(ag, ev.stats); delete ag.equity_tail; const tl = ev.stats.equity_tail || []; if (tl.length) { const last = ag.equity_points[ag.equity_points.length - 1]; tl.forEach(p => { if (!last || p.t > last.t) ag.equity_points.push(p); }); } soft(['home', 'charts', 'agents']); }
+    }
+    updateBadge();
+  }
+  const mergeBy = (a, b) => { const k = m => m.t + '|' + m.kind + '|' + m.v; const s = new Set((a || []).map(k)); return (a || []).concat((b || []).filter(m => !s.has(k(m)))); };
+  function replayLive() {  // after a Pages refresh replaced the data, re-apply live events newer than it
+    const evs = S.liveEv.slice(); S.liveEv = [];
+    evs.forEach(([ev, ts]) => { if (ev.t !== 'hb') applyLive(ev, { ts, recv: Date.now() }); });
+  }
+  let liveH = null;
+  function startLive() {
+    const tok = LS.getItem('app_token'); if (!tok || !DP || liveH || !window.Live) return;
+    const lv = (S.state && S.state.live) || {};
+    liveH = Live.start({ dp: DP, token: tok, salt: LS.getItem('live_salt') || '', relay: lv.relay, topic: lv.topic && !LS.getItem('live_salt') ? lv.topic : undefined,
+      onEvent: applyLive, onStatus: s => { S.live.status = s; updateBadge(); } });
+  }
+  // client-side candles: poll public price endpoints for the selected coin
+  function startPricePoll(ag, coin) {
+    if (S.px && S.px.mint === coin.mint) return;
+    if (S.px) { S.px.close(); S.px = null; }
+    const recent = coin.open || (coin.closed_at && Date.now() - Date.parse(coin.closed_at) < 15 * 60000);
+    if (!recent || !window.Live) return;
+    S.px = Live.pricePoll(coin.mint, {
+      price: (t, p) => { coin.live_px = p; if (S.cc && S.ccCoin === coin.mint) S.cc.live(t, p, 0); (window.__pxLog = window.__pxLog || []).push([Date.now(), p]); updateBadge(); },
+      candles: rows => { if (S.cc && S.ccCoin === coin.mint) S.cc.mergeCandles(rows); },
+    });
+  }
+
   // ---------- per-coin candlestick chart (pump.fun style, lightweight-charts)
   function coinSeries(coin) { return coin && ((S.agentCharts || {}).series || {})[coin.mint] || null; }
   function resolveIv(coin) {
@@ -184,13 +271,14 @@
       <div class="cc-head"><div><div class="cc-name">${esc(coin.symbol || coin.name)} <small>${S.ccMode === 'mcap' ? 'Market cap' : 'Price'} · USD</small></div>
         <div class="cc-val" id="cc-val">–</div></div><div class="cc-chg" id="cc-chg"></div></div>
       <div class="cc-bar"><div class="seg">${ivs}</div><div class="seg">${md}</div></div>
-      <div class="cc-ohlc" id="cc-ohlc">${esc(src)}${iv === '1s' ? ' · 1s candles from the trades we observed' : ''}</div>
+      <div class="cc-ohlc"><span id="cc-ohlc">${esc(src)}${iv === '1s' ? ' · 1s from observed trades' : ''}</span> <span id="cc-feed" class="cc-feed"></span></div>
       <div class="cc-box" id="ach-px"></div></div>`;
   }
   function ccFmt(v) { return S.ccMode === 'mcap' ? CoinChart.fmtBig(v) : CoinChart.fmtPrice(v); }
   function mountCoinChart(ag, coin) {
     const box = document.getElementById('ach-px'); if (!box) return;
     if (S.cc) { try { S.cc.destroy(); } catch (_) {} S.cc = null; }
+    if (S.px && S.px.mint !== coin.mint) { S.px.close(); S.px = null; }
     if (!window.LightweightCharts || !window.CoinChart) { box.innerHTML = '<div class="emptyrow">Chart library did not load</div>'; return; }
     const sr = coinSeries(coin) || { c: [], supply: 1e9 };
     const iv = resolveIv(coin);
@@ -209,6 +297,7 @@
     if (!cc) return;
     cc.set({ base: sr.c, supply: sr.supply, ticks: coin.ticks || [], marks: coin.marks || [], lines: coin.lines || [], open: !!coin.open, live_px: coin.open ? coin.live_px : null });
     S.cc = cc; S.ccCoin = coin.mint; S.ccAgent = ag.id;
+    startPricePoll(ag, coin);
   }
   function chartsAgent() {
     const list = (S.agentCharts && S.agentCharts.agents) || [];
@@ -260,6 +349,7 @@
     const coin = chartsCoin(ag);
     if (coin) mountCoinChart(ag, coin);
   }
+  function leaveCharts() { if (S.px && S.tab !== 'home' && S.tab !== 'charts') { S.px.close(); S.px = null; } }
   function chartsTab() {
     return navbar() + agentChartsSection();
   }
@@ -498,7 +588,8 @@
     if (!DP) { view.innerHTML = `<div class="gate"><h1>Grok Bot Desk</h1><p>Open your private link once on this phone. It looks like this app's address with <b>#d=</b> at the end. Ask Grok Bot for it.</p></div>`; return; }
     view.innerHTML = S.tab === 'home' ? home() : S.tab === 'agents' ? agentsTab() : S.tab === 'activity' ? activityTab() : S.tab === 'charts' ? chartsTab() : accountTab();
     if (S.tab === 'home') { drawHome(animate); document.querySelectorAll('canvas[data-ring]').forEach(cv => DeskChart.ring(cv, cv.dataset.ring === '' ? null : +cv.dataset.ring, S.account && S.account.settings.analyst.min_score)); }
-    if (S.tab === 'home' || S.tab === 'charts') drawAgentCharts();
+    if (S.tab === 'home' || S.tab === 'charts') drawAgentCharts(); else leaveCharts();
+    updateBadge();
     if (S.searching) { const q = $('#q'); q.oninput = () => { S.q = q.value; searchResults(); }; searchResults(); }
   }
   document.addEventListener('change', e => {
