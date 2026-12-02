@@ -92,6 +92,7 @@
 
   const MARK = {
     cupsey_buy: '#ffd60a', cupsey_sell: '#ff9f0a',
+    ardin_buy: '#a3e635', ardin_sell: '#ff8a65', tp: '#30d158',
     entry: '#0a84ff', buy: '#0a84ff',
     initials: '#00c7be',
     exit: '#ff453a', sell: '#ff453a'
@@ -197,7 +198,7 @@
       const fill = MARK[m.kind] || col;
       x.fillStyle = fill;
       x.beginPath(); x.roundRect ? x.roundRect(cx - tw / 2, yTop - 15, tw, 15, 7) : x.rect(cx - tw / 2, yTop - 15, tw, 15); x.fill();
-      x.fillStyle = (m.kind === 'cupsey_buy' || m.kind === 'initials') ? '#000' : '#fff';
+      x.fillStyle = (m.kind === 'cupsey_buy' || m.kind === 'initials' || m.kind === 'ardin_buy' || m.kind === 'tp') ? '#000' : '#fff';
       x.textAlign = 'center'; x.fillText(label, cx, yTop - 2);
       x.strokeStyle = fill; x.lineWidth = 1; x.beginPath(); x.moveTo(X(mt), yTop); x.lineTo(X(mt), Y(mv)); x.stroke();
       x.fillStyle = fill; x.beginPath(); x.arc(X(mt), Y(mv), 3.5, 0, 7); x.fill();

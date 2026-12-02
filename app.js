@@ -11,7 +11,8 @@
     { id: 'shadow', name: 'Shadow', color: '#bf5af2' },
     { id: 'mayhem', name: 'Mayhem', color: '#ff9f0a' },
     { id: 'mayhem_trench', name: 'Mayhem Trench', color: '#5e5ce6' },
-    { id: 'copy', name: 'Cupsey Follow', color: '#00c7be' }];
+    { id: 'copy', name: 'Cupsey Follow', color: '#00c7be' },
+    { id: 'ardin', name: 'Ardin Follow', color: '#a3e635' }];
   const AGENT_BY = Object.fromEntries(AGENTS.map(a => [a.id, a]));
   const POLL_MS = 30000;
   const S = { tab: 'home', range: LS.getItem('range') || 'LIVE', head: null, state: null, chart: null, activity: null, agents: null, account: null,
@@ -185,10 +186,12 @@
         <div><b>Cash</b><span>${usd(ag.cash)}</span></div>
         <div><b>Realized P&amp;L</b><span class="${(ag.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.realized_usd || 0)}</span></div>
         <div><b>Open</b><span>${ag.open || 0} · ${ag.trades || 0} trades</span></div>
-        ${ag.id === 'copy' ? `<div><b>Detection lag</b><span>${esc(lag)}</span></div><div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div>` : `<div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div><div><b>Mode</b><span>${esc(ag.label || 'PAPER')}</span></div>`}
+        ${(ag.id === 'copy' || ag.id === 'ardin') ? `<div><b>Detection lag</b><span>${esc(lag)}</span></div><div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div>` : `<div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div><div><b>Mode</b><span>${esc(ag.label || 'PAPER')}</span></div>`}
       </div>` : '';
     const links = coin ? `<div class="chartrow" style="padding:0 var(--g) 8px;display:flex;gap:8px">${chartBtn(coin.chart_url)}<a class="chartbtn" href="${href(coin.coin_url)}" target="_blank" rel="noopener noreferrer">Open on FOMO</a></div>` : '';
-    const legend = ag && ag.id === 'copy'
+    const legend = ag && ag.id === 'ardin'
+      ? `<div class="leg"><span><i style="background:#a3e635"></i>Ardin buy</span><span><i style="background:#ff8a65"></i>Ardin sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#30d158"></i>Take profit +15%</span><span><i style="background:#ff453a"></i>Stop loss -5%</span></div>`
+      : ag && ag.id === 'copy'
       ? `<div class="leg"><span><i style="background:#ffd60a"></i>Cupsey buy</span><span><i style="background:#ff9f0a"></i>Cupsey sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#00c7be"></i>+25% initials</span><span><i style="background:#ff453a"></i>Exit</span></div>`
       : `<div class="leg"><span><i style="background:#0a84ff"></i>Buy</span><span><i style="background:#ff453a"></i>Sell</span><span><i style="background:${esc(col)}"></i>Price</span></div>`;
     return `<div class="sec"><h2>Agent Charts</h2><span class="note" style="padding:0">PAPER · one chart, switch agent</span></div>
@@ -286,6 +289,10 @@
       const cp = ((S.agentCharts || {}).agents || []).find(x => x.id === 'copy') || {};
       big = `${cp.trades || 0} paper trades`; sub = `${cp.label || 'CHALLENGE PAPER v2'} · ${usd(cp.equity ?? cp.start_stack)} · ${cp.open || 0} open`;
       body = `<div class="pills"><span class="mp ${(cp.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(cp.realized_usd || 0)} realized</span>${cp.lag && cp.lag.median_s != null ? `<span class="mp">lag ${cp.lag.median_s}s</span>` : ''}</div>`;
+    } else if (a.id === 'ardin') {
+      const ar = ((S.agentCharts || {}).agents || []).find(x => x.id === 'ardin') || {};
+      big = `${ar.trades || 0} paper trades`; sub = `${ar.label || 'ARDIN COPY PAPER'} · ${usd(ar.equity ?? ar.start_stack)} · ${ar.open || 0} open`;
+      body = `<div class="pills"><span class="mp">SIMULATED</span><span class="mp ${(ar.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ar.realized_usd || 0)} realized</span><span class="mp" style="color:var(--red)">stop -5%</span><span class="mp" style="color:var(--green)">take +15%</span></div>`;
     } else if (a.id === 'mayhem_trench') {
       const tr = st.mayhem_trench || c || {};
       big = `${tr.trades || 0} paper trades`; sub = `${tr.label || 'MAYHEM TRENCH PAPER'} · ${usd(tr.equity ?? tr.start_stack)} · ${tr.open || 0} open`;
@@ -305,8 +312,8 @@
     const ag = AGENT_BY[r.agent] || AGENT_BY[{ bought: 'executor', sold: 'risk', stopped: 'risk', rejected: 'auditor', shadow_bought: 'shadow', shadow_sold: 'shadow' }[r.kind]] || { color: '#636366', name: r.agent || '', ring: false };
     const col = ag.color;
     const sub = fixIso(r.subtitle);
-    const dn = (r.kind === 'stopped') || ((r.kind === 'shadow_sold' || r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold') && String(r.value).startsWith('-'));
-    const up = r.kind === 'sold' || ((r.kind === 'shadow_sold' || r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold') && !String(r.value).startsWith('-'));
+    const dn = (r.kind === 'stopped') || ((r.kind === 'shadow_sold' || r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold' || r.kind === 'ardin_sold') && String(r.value).startsWith('-'));
+    const up = r.kind === 'sold' || ((r.kind === 'shadow_sold' || r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold' || r.kind === 'ardin_sold') && !String(r.value).startsWith('-'));
     return `<li class="row" data-coin="${esc(r.mint || '')}" data-mode="${r.kind === 'rejected' && r.agent !== 'scanner' ? 'audit' : 'coin'}"><div class="ic${ag.ring ? ' chip-ring' : ''}" style="background:${col}" title="${esc(ag.name || r.agent || '')}">${esc((r.coin || ag.name || '?')[0])}</div>
       <div class="m"><div class="t">${esc(r.title)}</div><div class="s">${agentChip(r.agent || ag.id)} ${esc(sub)}${r.kind === 'bought' ? '' : ' · ' + tm(r.ts)}</div></div><div class="r ${up ? 'up' : dn ? 'dn' : ''}" style="${r.kind === 'rejected' ? 'color:var(--t2)' : ''}">${esc(r.kind === 'rejected' ? (r.agent === 'scanner' ? (r.value || 'Dropped') : 'Skipped') : r.value)}${r.mint ? chartBtn(r.chart_url, 'rchart') : ''}</div></li>`;
   }
