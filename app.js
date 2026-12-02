@@ -185,7 +185,7 @@
         <div><b>Cash</b><span>${usd(ag.cash)}</span></div>
         <div><b>Realized P&amp;L</b><span class="${(ag.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.realized_usd || 0)}</span></div>
         <div><b>Open</b><span>${ag.open || 0} · ${ag.trades || 0} trades</span></div>
-        ${ag.id === 'copy' ? `<div><b>Detection lag</b><span>${esc(lag)}</span></div><div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div>` : `<div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div><div><b>${esc(ag.label || '')}</b><span>PAPER</span></div>`}
+        ${ag.id === 'copy' ? `<div><b>Detection lag</b><span>${esc(lag)}</span></div><div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div>` : `<div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div><div><b>Mode</b><span>${esc(ag.label || 'PAPER')}</span></div>`}
       </div>` : '';
     const links = coin ? `<div class="chartrow" style="padding:0 var(--g) 8px;display:flex;gap:8px">${chartBtn(coin.chart_url)}<a class="chartbtn" href="${href(coin.coin_url)}" target="_blank" rel="noopener noreferrer">Open on FOMO</a></div>` : '';
     const legend = ag && ag.id === 'copy'

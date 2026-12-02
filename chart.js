@@ -146,7 +146,11 @@
       x.fillStyle = C.t2; x.font = '14px system-ui,Roboto,sans-serif'; x.textAlign = 'center';
       x.fillText('No price ticks yet', w / 2, h / 2); return { empty: true };
     }
-    const t0 = P[0].t, t1 = Math.max(P[P.length - 1].t, Date.now());
+    const t0 = P[0].t, last = P[P.length - 1].t, now = Date.now();
+    const pad = Math.max(45_000, (last - t0) * 0.12);
+    // Stretch to now only when the coin still has recent ticks; a closed 7s trade
+    // must not be squashed against the left edge of an hours-long axis.
+    const t1 = (now - last < 15 * 60_000) ? now : last + pad;
     let lo = Math.min(...P.map(p => p.v)), hi = Math.max(...P.map(p => p.v));
     (lines || []).forEach(l => { if (l.price) { lo = Math.min(lo, l.price); hi = Math.max(hi, l.price); } });
     if (hi === lo) { hi *= 1.02; lo *= 0.98; }
