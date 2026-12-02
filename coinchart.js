@@ -11,6 +11,7 @@
     entry: ['circle', 'belowBar', '#0a84ff', 'Buy', 2], initials: ['square', 'aboveBar', '#00c7be', '+25%', 2],
     tp: ['circle', 'aboveBar', '#30d158', 'TP', 2], exit: ['circle', 'aboveBar', '#ff453a', 'Exit', 2], sell: ['circle', 'aboveBar', '#ff453a', 'Sell', 2],
   };
+  const LEAD = 14;   // blank bars before the first candle so left-edge markers are not clipped
   const SUB = '₀₁₂₃₄₅₆₇₈₉';
   function fmtPrice(v) {
     if (!isFinite(v)) return '';
@@ -129,9 +130,12 @@
     }
     function paint(reset) {
       const r = rows(), m = mult();
-      const cs = r.map(x => ({ time: x[0], open: x[1] * m, high: x[2] * m, low: x[3] * m, close: x[4] * m }));
+      const FL = '#454c59';   // empty-bucket filler bars stay neutral grey
+      const cs = r.map(x => (x[5] === 0 && x[1] === x[4] && x[2] === x[3]) ? { time: x[0], open: x[1] * m, high: x[2] * m, low: x[3] * m, close: x[4] * m, color: FL, borderColor: FL, wickColor: FL }
+        : { time: x[0], open: x[1] * m, high: x[2] * m, low: x[3] * m, close: x[4] * m });
       const vs = r.map(x => ({ time: x[0], value: x[5], color: x[4] >= x[1] ? 'rgba(46,204,113,.45)' : 'rgba(240,69,90,.45)' }));
-      candles.setData(cs); vol.setData(vs); st.lastBars = r;
+      const lead = []; if (r.length) { const sec = IV[st.iv] || 60; for (let k = LEAD; k >= 1; k--) lead.push({ time: r[0][0] - k * sec }); }
+      candles.setData(lead.concat(cs)); vol.setData(lead.concat(vs)); st.lastBars = r;
       chart.applyOptions({ timeScale: { secondsVisible: st.iv === '1s' } });
       drawMarks(r); drawLines();
       if (o.onData) o.onData(r.length ? { last: r[r.length - 1], first: r[0], m, n: r.length } : null);
@@ -141,10 +145,10 @@
       if (!r.length) return;
       const sec = IV[st.iv] || 60, n = r.length;
       const mt = st.marks.map(x => ep(x.t)).filter(Boolean).sort((a, b) => a - b);
-      if (!mt.length) { chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 120), to: n + 4 }); return; }
+      if (!mt.length) { chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 120) + LEAD, to: n + LEAD + 4 }); return; }
       const a = barTime(r, mt[0]), b = barTime(r, mt[mt.length - 1]);
       const padBars = st.iv === '1s' ? 12 : 10;
-      let from = Math.max(0, a - padBars), to = (o.open ? n - 1 : Math.min(n - 1, b + padBars)) + 4;
+      let from = a + LEAD - padBars, to = (o.open ? n - 1 : Math.min(n - 1, b + padBars)) + LEAD + 4;
       if (to - from > 400) from = to - 400;
       chart.timeScale().setVisibleLogicalRange({ from, to });
     }
