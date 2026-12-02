@@ -2,17 +2,23 @@
 (() => {
   'use strict';
   const LS = window.localStorage, $ = s => document.querySelector(s), view = $('#view'), sheet = $('#sheet');
-  const AGENTS = [
+  const DESK_AGENTS = [
     { id: 'scanner', name: 'Scanner', color: '#64d2ff' },
     { id: 'auditor', name: 'Auditor', color: '#f5f5f7', ring: true },  // ring = 1px outline on the dot, not the .ring score canvas
     { id: 'analyst', name: 'Analyst', color: '#ffd60a' },
     { id: 'executor', name: 'Executor', color: '#00d35a' },
     { id: 'risk', name: 'Risk', color: '#ff6b9a' },
     { id: 'mayhem', name: 'Mayhem', color: '#ff9f0a' },
-    { id: 'mayhem_trench', name: 'Mayhem Trench', color: '#5e5ce6' },
+    { id: 'mayhem_trench', name: 'Mayhem Trench', color: '#5e5ce6' }];
+  const FOLLOW_AGENTS = [
     { id: 'copy', name: 'Cupsey Follow', color: '#00c7be' },
-    { id: 'ardin', name: 'Ardin Follow', color: '#a3e635' }];
-  const AGENT_BY = Object.fromEntries(AGENTS.map(a => [a.id, a]));
+    { id: 'copy_30', name: 'Cupsey Follow $30', color: '#5eead4' },
+    { id: 'ardin', name: 'Ardin Follow', color: '#a3e635' },
+    { id: 'ardin_30', name: 'Ardin Follow $30', color: '#bef264' }];
+  const ALL_AGENTS = DESK_AGENTS.concat(FOLLOW_AGENTS);
+  const AGENT_BY = Object.fromEntries(ALL_AGENTS.map(a => [a.id, a]));
+  const followOnly = () => !!(S.state && S.state.follow_only);
+  const AGENTS = () => followOnly() ? FOLLOW_AGENTS : ALL_AGENTS;
   const POLL_MS = 30000;
   const S = { tab: 'home', range: LS.getItem('range') || 'LIVE', head: null, state: null, chart: null, activity: null, agents: null, account: null,
     agentCharts: null, chartAgent: LS.getItem('chartAgent') || 'copy', chartMint: LS.getItem('chartMint') || '',
@@ -137,7 +143,7 @@
     return `<span class="chip${a.ring ? ' chip-ring' : ''}"><i style="background:${a.color}"></i>${esc(a.name)}</span>`;
   }
   function activityLegend() {
-    return `<div class="legend" aria-label="Agent colors">${AGENTS.map(a => agentChip(a.id)).join('')}</div>`;
+    return `<div class="legend" aria-label="Agent colors">${AGENTS().map(a => agentChip(a.id)).join('')}</div>`;
   }
   function mayhemCard(mh, tr) {
     if (!mh && !tr) return '';
@@ -175,18 +181,18 @@
         <div><b>Cash</b><span>${usd(ag.cash)}</span></div>
         <div><b>Realized P&amp;L</b><span class="${(ag.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.realized_usd || 0)}</span></div>
         <div><b>Open</b><span>${ag.open || 0} · ${ag.trades || 0} trades</span></div>
-        ${ag.id === 'mayhem' ? `<div><b>Creator rewards</b><span>${usd(ag.creator_rewards_usd || 0, 2)}</span></div><div><b>P&amp;L incl. rewards</b><span class="${((ag.pnl_incl_rewards_usd != null ? ag.pnl_incl_rewards_usd : (ag.realized_usd || 0) + (ag.creator_rewards_usd || 0)) >= 0) ? 'up' : 'dn'}">${sUsd(ag.pnl_incl_rewards_usd != null ? ag.pnl_incl_rewards_usd : (ag.realized_usd || 0) + (ag.creator_rewards_usd || 0))}</span></div>` : (ag.id === 'copy' || ag.id === 'ardin') ? `<div><b>Detection lag</b><span>${esc(lag)}</span></div><div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div>` : `<div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div><div><b>Mode</b><span>${esc(ag.label || 'PAPER')}</span></div>`}
+        ${ag.id === 'mayhem' ? `<div><b>Creator rewards</b><span>${usd(ag.creator_rewards_usd || 0, 2)}</span></div><div><b>P&amp;L incl. rewards</b><span class="${((ag.pnl_incl_rewards_usd != null ? ag.pnl_incl_rewards_usd : (ag.realized_usd || 0) + (ag.creator_rewards_usd || 0)) >= 0) ? 'up' : 'dn'}">${sUsd(ag.pnl_incl_rewards_usd != null ? ag.pnl_incl_rewards_usd : (ag.realized_usd || 0) + (ag.creator_rewards_usd || 0))}</span></div>` : (ag.id === 'copy' || ag.id === 'copy_30' || ag.id === 'ardin' || ag.id === 'ardin_30') ? `<div><b>Detection lag</b><span>${esc(lag)}</span></div><div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div>` : `<div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div><div><b>Mode</b><span>${esc(ag.label || 'PAPER')}</span></div>`}
       </div>` : '';
     const links = coin ? `<div class="chartrow" style="padding:0 var(--g) 8px;display:flex;gap:8px">${chartBtn(coin.chart_url)}<a class="chartbtn" href="${href(coin.coin_url)}" target="_blank" rel="noopener noreferrer">Open on FOMO</a></div>` : '';
-    const legend = ag && ag.id === 'ardin'
-      ? `<div class="leg"><span><i style="background:#a3e635"></i>Ardin buy</span><span><i style="background:#ff8a65"></i>Ardin sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#30d158"></i>Take profit +15%</span><span><i style="background:#ff453a"></i>Stop loss -5%</span></div>`
-      : ag && ag.id === 'copy'
-      ? `<div class="leg"><span><i style="background:#ffd60a"></i>Cupsey buy</span><span><i style="background:#ff9f0a"></i>Cupsey sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#00c7be"></i>+25% initials</span><span><i style="background:#ff453a"></i>Exit</span></div>`
+    const legend = ag && (ag.id === 'ardin' || ag.id === 'ardin_30')
+      ? `<div class="leg"><span><i style="background:${esc(ag.color || '#a3e635')}"></i>Ardin buy</span><span><i style="background:#ff8a65"></i>Ardin sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#30d158"></i>Take profit +15%</span><span><i style="background:#ff453a"></i>Stop loss -5%</span></div>`
+      : ag && (ag.id === 'copy' || ag.id === 'copy_30')
+      ? `<div class="leg"><span><i style="background:#ffd60a"></i>Cupsey buy</span><span><i style="background:#ff9f0a"></i>Cupsey sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:${esc(ag.color || '#00c7be')}"></i>+25% initials</span><span><i style="background:#ff453a"></i>Exit</span></div>`
       : `<div class="leg"><span><i style="background:#0a84ff"></i>Buy</span><span><i style="background:#ff453a"></i>Sell</span><span><i style="background:${esc(col)}"></i>Price</span></div>`;
     return `<div class="sec"><h2>Agent Charts</h2><span class="note" style="padding:0">PAPER · one chart, switch agent</span></div>
       <div class="ach">
         <div class="pick"><select id="ach-agent" aria-label="Agent">${opts || '<option>No agent data yet</option>'}</select>
-          ${chips ? `<div class="coins" id="ach-coins">${chips}</div>` : '<div class="emptyrow">No copied or Mayhem trades yet</div>'}</div>
+          ${chips ? `<div class="coins" id="ach-coins">${chips}</div>` : '<div class="emptyrow">No copied trades yet</div>'}</div>
         ${stats}
         <div class="chart"><canvas id="ach-eq" style="height:180px"></canvas></div>
         <p class="note" style="padding-top:0">${ag ? esc(ag.name) + ' · $' + (ag.start_stack || 200) + ' stack' : ''}</p>
@@ -209,6 +215,20 @@
   function home() {
     const st = S.state;
     if (!st) return navbar() + `<div class="balwrap">${sk(70, '70%', '8px 0')}${sk(20, '40%', '0 0 12px')}</div>${sk(220, 'auto', '0 0 12px')}${sk(120)}${sk(300)}`;
+    if (followOnly()) {
+      const rows = (S.activity ? S.activity.rows : []).slice(0, 8);
+      const opens = st.open_positions || [];
+      return navbar() + `<div class="balwrap"><div class="balrow"><div class="bal" id="bal">Follow traders</div><span class="pill paper">PAPER</span></div>
+        <div class="chg">Cupsey Follow and Ardin Follow · $200 and $30 stacks</div></div>
+        ${agentChartsSection()}
+        <div class="sec"><h2>Agents · ${AGENTS().filter(a => alive(a.id)).length} running</h2></div>
+        <div class="car">${AGENTS().map(agentCard).join('')}</div>
+        <div class="sec"><h2>Activity</h2><button data-go="activity">See all</button></div>
+        ${activityLegend()}
+        <ul class="rows card actbox">${rows.length ? rows.map(actRow).join('') : '<li class="emptyrow">Nothing yet tonight</li>'}</ul>
+        ${opens.length ? `<div class="sec"><h2>Open positions</h2></div><ul class="rows card">${opens.map(p => `<li class="row" data-coin="${esc(p.mint)}"><div class="m"><div class="t">${esc(p.coin)}</div><div class="s">${usd(p.size_usd)} in${p.policy ? ' · ' + esc(p.policy) : ''}</div></div><div class="r ${(p.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(p.unrealized_usd)}</div></li>`).join('')}</ul>` : ''}
+        <p class="note">Updated ${tm(st.generated_at)} · refreshes about every ${Math.round((st.publish_every_s || 120) / 60)} min</p>`;
+    }
     const paper = st.mode === 'PAPER';
     const tp = st.trial, act = tp.phases.find(p => p.policy === tp.active);
     const phases = tp.phases.map(p => `<div class="p ${p.policy === tp.active ? 'act' : ''}"><b>Policy ${p.policy}</b>
@@ -226,8 +246,8 @@
         <div class="tot"><span style="color:var(--t2)">Trial P&amp;L so far</span><b class="${tp.total_pnl_usd > 0 ? 'up' : tp.total_pnl_usd < 0 ? 'dn' : ''}">${sUsd(tp.total_pnl_usd)}</b></div></div>
       ${mayhemCard(st.mayhem, st.mayhem_trench)}
       ${agentChartsSection()}
-      <div class="sec"><h2>Agents · ${AGENTS.filter(a => alive(a.id)).length} running</h2></div>
-      <div class="car">${AGENTS.map(agentCard).join('')}</div>
+      <div class="sec"><h2>Agents · ${AGENTS().filter(a => alive(a.id)).length} running</h2></div>
+      <div class="car">${AGENTS().map(agentCard).join('')}</div>
       <div class="sec"><h2>Activity</h2><button data-go="activity">See all</button></div>
       ${activityLegend()}
       <ul class="rows card actbox">${rows.length ? rows.map(actRow).join('') : '<li class="emptyrow">Nothing yet tonight</li>'}</ul>
@@ -236,6 +256,7 @@
   }
   function drawHome(animate) {
     const st = S.state; if (!st) return;
+    if (followOnly()) { drawAgentCharts(); return; }
     const b = $('#bal'); if (b) odometer(b, st.balance == null ? '$–' : usd(st.balance));
     const cv = $('#line'); if (!cv || !S.chart) return;
     const act = st.trial.phases.find(p => p.policy === st.trial.active);
@@ -267,13 +288,14 @@
       const mh = st.mayhem || c || {};
       big = `${mh.created || 0} coins`; sub = `${mh.label || 'MAYHEM PAPER'} · ${usd(mh.equity ?? mh.start_stack)} · ${mh.open || 0} open`;
       body = `<div class="pills"><span class="mp">SIMULATED</span><span class="mp ${(mh.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(mh.realized_usd || 0)}</span><span class="mp">rewards ${usd(mh.creator_rewards_usd || 0, 2)}</span><span class="mp">incl. ${sUsd((mh.realized_usd || 0) + (mh.creator_rewards_usd || 0))}</span></div><div class="sub">Creates a Mayhem coin at the 0.06 SOL minimum as soon as the last one is sold, sells all on the first uptick or downtick, and never holds more than 10 seconds</div>`;
-    } else if (a.id === 'copy') {
-      const cp = ((S.agentCharts || {}).agents || []).find(x => x.id === 'copy') || {};
-      big = `${cp.trades || 0} paper trades`; sub = `${cp.label || 'CHALLENGE PAPER v2'} · ${usd(cp.equity ?? cp.start_stack)} · ${cp.open || 0} open`;
+    } else if (a.id === 'copy' || a.id === 'copy_30') {
+      const cp = ((S.agentCharts || {}).agents || []).find(x => x.id === a.id) || {};
+      const defLabel = a.id === 'copy_30' ? 'CHALLENGE PAPER v2 $30' : 'CHALLENGE PAPER v2';
+      big = `${cp.trades || 0} paper trades`; sub = `${cp.label || defLabel} · ${usd(cp.equity ?? cp.start_stack)} · ${cp.open || 0} open`;
       body = `<div class="pills"><span class="mp ${(cp.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(cp.realized_usd || 0)} realized</span>${cp.lag && cp.lag.median_s != null ? `<span class="mp">lag ${cp.lag.median_s}s</span>` : ''}</div>`;
-    } else if (a.id === 'ardin') {
-      const ar = ((S.agentCharts || {}).agents || []).find(x => x.id === 'ardin') || {};
-      big = `${ar.trades || 0} paper trades`; sub = `${ar.label || 'ARDIN COPY PAPER'} · ${usd(ar.equity ?? ar.start_stack)} · ${ar.open || 0} open`;
+    } else if (a.id === 'ardin' || a.id === 'ardin_30') {
+      const ar = ((S.agentCharts || {}).agents || []).find(x => x.id === a.id) || {};
+      big = `${ar.trades || 0} paper trades`; sub = `${ar.label || (a.id === 'ardin_30' ? 'ARDIN COPY PAPER $30' : 'ARDIN COPY PAPER')} · ${usd(ar.equity ?? ar.start_stack)} · ${ar.open || 0} open`;
       body = `<div class="pills"><span class="mp">SIMULATED</span><span class="mp ${(ar.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ar.realized_usd || 0)} realized</span><span class="mp" style="color:var(--red)">stop -5%</span><span class="mp" style="color:var(--green)">take +15%</span></div>`;
     } else if (a.id === 'mayhem_trench') {
       const tr = st.mayhem_trench || c || {};
@@ -294,8 +316,8 @@
     const ag = AGENT_BY[r.agent] || AGENT_BY[{ bought: 'executor', sold: 'risk', stopped: 'risk', rejected: 'auditor' }[r.kind]] || { color: '#636366', name: r.agent || '', ring: false };
     const col = ag.color;
     const sub = fixIso(r.subtitle);
-    const dn = (r.kind === 'stopped') || ((r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold' || r.kind === 'ardin_sold') && String(r.value).startsWith('-'));
-    const up = r.kind === 'sold' || ((r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold' || r.kind === 'ardin_sold') && !String(r.value).startsWith('-'));
+    const dn = (r.kind === 'stopped') || ((r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold' || r.kind === 'ardin_sold' || r.kind === 'copy_30_sold' || r.kind === 'ardin_30_sold') && String(r.value).startsWith('-'));
+    const up = r.kind === 'sold' || ((r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold' || r.kind === 'ardin_sold' || r.kind === 'copy_30_sold' || r.kind === 'ardin_30_sold') && !String(r.value).startsWith('-'));
     return `<li class="row" data-coin="${esc(r.mint || '')}" data-mode="${r.kind === 'rejected' && r.agent !== 'scanner' ? 'audit' : 'coin'}"><div class="ic${ag.ring ? ' chip-ring' : ''}" style="background:${col}" title="${esc(ag.name || r.agent || '')}">${esc((r.coin || ag.name || '?')[0])}</div>
       <div class="m"><div class="t">${esc(r.title)}</div><div class="s">${agentChip(r.agent || ag.id)} ${esc(sub)}${r.kind === 'bought' ? '' : ' · ' + tm(r.ts)}</div></div><div class="r ${up ? 'up' : dn ? 'dn' : ''}" style="${r.kind === 'rejected' ? 'color:var(--t2)' : ''}">${esc(r.kind === 'rejected' ? (r.agent === 'scanner' ? (r.value || 'Dropped') : 'Skipped') : r.value)}${r.mint ? chartBtn(r.chart_url, 'rchart') : ''}</div></li>`;
   }
@@ -303,7 +325,7 @@
   // ---------- AGENTS TAB
   function agentsTab() {
     if (!S.state || !S.agents) return `<div class="sec"><h2>Agents</h2></div>${sk(200)}${sk(200)}${sk(200)}`;
-    return `<div class="sec"><h2>Agents</h2></div>` + AGENTS.map(a => {
+    return `<div class="sec"><h2>Agents</h2></div>` + AGENTS().map(a => {
       const c = S.state.agents[a.id] || {}, d = S.agents.decisions[a.id] || [];
       const riskLocked = a.id === 'risk' && S.state.open_positions.length;
       return `<div class="card agent"><div class="hd"><i style="width:10px;height:10px;border-radius:50%;background:${alive(a.id) ? '#00d35a' : '#636366'}"></i><span class="nm">${a.name}</span>
@@ -328,7 +350,8 @@
   function accountTab() {
     const a = S.account; if (!a) return `<div class="sec"><h2>Account</h2></div>${sk(160)}${sk(300)}`;
     const standalone = matchMedia('(display-mode: standalone)').matches;
-    const sets = GROUPS.map(g => `<div class="sec" id="set-${g}"><h2 style="font-size:17px;text-transform:capitalize">${g}</h2></div><div class="card">` + flat(a.settings[g], g + '.').filter(([k]) => k !== 'desk.accepting_entries').map(([k, v]) => {
+    const groups = followOnly() ? ['desk'] : GROUPS;
+    const sets = groups.map(g => `<div class="sec" id="set-${g}"><h2 style="font-size:17px;text-transform:capitalize">${g === 'desk' && followOnly() ? 'Follow traders' : g}</h2></div><div class="card">` + flat(a.settings[g], g + '.').filter(([k]) => k !== 'desk.accepting_entries').map(([k, v]) => {
       const r = a.ranges[k];
       return `<div class="set"><span class="k">${esc(k.split('.').slice(1).join(' ').replace(/_/g, ' '))}<small>${esc(k)}${r ? ` · ${r[0]}–${r[1]}` : ''}</small></span>
         ${r && typeof v === 'number' ? `<input type="range" min="${r[0]}" max="${r[1]}" step="any" value="${v}" disabled>` : ''}<span class="v">${esc(typeof v === 'boolean' ? (v ? 'on' : 'off') : v)}</span></div>`;
