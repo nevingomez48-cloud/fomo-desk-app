@@ -11,10 +11,11 @@
     { id: 'shadow', name: 'Shadow', color: '#bf5af2' },
     { id: 'mayhem', name: 'Mayhem', color: '#ff9f0a' },
     { id: 'mayhem_trench', name: 'Mayhem Trench', color: '#5e5ce6' },
-    { id: 'copy', name: 'Copy', color: '#00c7be' }];
+    { id: 'copy', name: 'Cupsey Follow', color: '#00c7be' }];
   const AGENT_BY = Object.fromEntries(AGENTS.map(a => [a.id, a]));
   const POLL_MS = 30000;
   const S = { tab: 'home', range: LS.getItem('range') || 'LIVE', head: null, state: null, chart: null, activity: null, agents: null, account: null,
+    agentCharts: null, chartAgent: LS.getItem('chartAgent') || 'copy', chartMint: LS.getItem('chartMint') || '',
     lastOk: null, err: null, retryAt: 0, coin: null, actPage: 1, installEvt: null, q: '' };
 
   // ---------- secret link: #d=DATA_PATH&t=APP_TOKEN (fragment never reaches the server)
@@ -92,8 +93,8 @@
       const changed = force || !S.head || head.generated_at !== S.head.generated_at;
       S.head = head;
       if (changed) {
-        const [st, ch, ac, ag, acc] = await Promise.all(['state', 'chart', 'activity', 'agents', 'account'].map(get));
-        Object.assign(S, { state: st, chart: ch, activity: ac, agents: ag, account: acc });
+        const [st, ch, ac, ag, acc, acs] = await Promise.all(['state', 'chart', 'activity', 'agents', 'account', 'agent_charts'].map(l => get(l).catch(e => l === 'agent_charts' ? { agents: [] } : Promise.reject(e))));
+        Object.assign(S, { state: st, chart: ch, activity: ac, agents: ag, account: acc, agentCharts: acs });
         if (S.coin && S.coin.mint) await openCoin(S.coin.mint, S.coin.mode, true);
         render();
       }
@@ -161,6 +162,58 @@
         <div class="tot"><span style="color:var(--t2)">Trench P&amp;L${t.avg_slippage_pct != null ? ' · slip ' + t.avg_slippage_pct.toFixed(2) + '%' : ''}</span><b class="${tTot > 0 ? 'up' : tTot < 0 ? 'dn' : ''}">${sUsd(tTot)}</b></div>
       </div>`;
   }
+
+  function chartsAgent() {
+    const list = (S.agentCharts && S.agentCharts.agents) || [];
+    return list.find(a => a.id === S.chartAgent) || list[0] || null;
+  }
+  function chartsCoin(agent) {
+    const coins = (agent && agent.coins) || [];
+    if (!coins.length) return null;
+    return coins.find(c => c.mint === S.chartMint) || coins.find(c => c.open) || coins[0];
+  }
+  function agentChartsSection() {
+    const list = (S.agentCharts && S.agentCharts.agents) || [];
+    const ag = chartsAgent();
+    const col = (ag && ag.color) || '#00c7be';
+    const coin = chartsCoin(ag);
+    const opts = list.map(a => `<option value="${esc(a.id)}" ${a.id === (ag && ag.id) ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
+    const chips = ((ag && ag.coins) || []).map(c => `<button type="button" data-ach-mint="${esc(c.mint)}" class="${coin && coin.mint === c.mint ? 'on' : ''}" style="${coin && coin.mint === c.mint ? 'background:' + col : ''}">${esc(c.symbol || c.name)}${c.open ? ' · open' : (c.pnl_usd != null ? ' · ' + sUsd(c.pnl_usd) : '')}</button>`).join('');
+    const lag = ag && ag.lag && ag.lag.median_s != null ? `${ag.lag.median_s}s median` : 'n/a';
+    const stats = ag ? `<div class="stats card" style="display:grid;grid-template-columns:1fr 1fr;margin:0 var(--g) 8px;padding:0">
+        <div><b>Equity</b><span class="${(ag.equity - (ag.start_stack || 200)) >= 0 ? 'up' : 'dn'}">${usd(ag.equity)}</span></div>
+        <div><b>Cash</b><span>${usd(ag.cash)}</span></div>
+        <div><b>Realized P&amp;L</b><span class="${(ag.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.realized_usd || 0)}</span></div>
+        <div><b>Open</b><span>${ag.open || 0} · ${ag.trades || 0} trades</span></div>
+        ${ag.id === 'copy' ? `<div><b>Detection lag</b><span>${esc(lag)}</span></div><div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div>` : `<div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div><div><b>${esc(ag.label || '')}</b><span>PAPER</span></div>`}
+      </div>` : '';
+    const links = coin ? `<div class="chartrow" style="padding:0 var(--g) 8px;display:flex;gap:8px">${chartBtn(coin.chart_url)}<a class="chartbtn" href="${href(coin.coin_url)}" target="_blank" rel="noopener noreferrer">Open on FOMO</a></div>` : '';
+    const legend = ag && ag.id === 'copy'
+      ? `<div class="leg"><span><i style="background:#ffd60a"></i>Cupsey buy</span><span><i style="background:#ff9f0a"></i>Cupsey sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#00c7be"></i>+25% initials</span><span><i style="background:#ff453a"></i>Exit</span></div>`
+      : `<div class="leg"><span><i style="background:#0a84ff"></i>Buy</span><span><i style="background:#ff453a"></i>Sell</span><span><i style="background:${esc(col)}"></i>Price</span></div>`;
+    return `<div class="sec"><h2>Agent Charts</h2><span class="note" style="padding:0">PAPER · one chart, switch agent</span></div>
+      <div class="ach">
+        <div class="pick"><select id="ach-agent" aria-label="Agent">${opts || '<option>No agent data yet</option>'}</select>
+          ${chips ? `<div class="coins" id="ach-coins">${chips}</div>` : '<div class="emptyrow">No copied or Mayhem trades yet</div>'}</div>
+        ${stats}
+        <div class="chart"><canvas id="ach-eq" style="height:180px"></canvas></div>
+        <p class="note" style="padding-top:0">${ag ? esc(ag.name) + ' · $' + (ag.start_stack || 200) + ' stack' : ''}</p>
+        <div class="chart price"><canvas id="ach-px" style="height:240px"></canvas></div>
+        ${legend}${links}
+      </div>`;
+  }
+  function drawAgentCharts() {
+    const ag = chartsAgent(); if (!ag) return;
+    const eq = document.getElementById('ach-eq'), px = document.getElementById('ach-px');
+    const pts = ag.equity_points || [];
+    const t0 = pts.length ? Date.parse(pts[0].t) : Date.now() - 3600000;
+    if (eq) DeskChart.equity(eq, pts, ag.start_stack || 200, ag.color, [t0, Date.now()], 1);
+    const coin = chartsCoin(ag);
+    if (px) DeskChart.priceLine(px, (coin && coin.price) || [], (coin && coin.marks) || [], (coin && coin.lines) || [], ag.color);
+  }
+  function chartsTab() {
+    return navbar() + agentChartsSection();
+  }
   function home() {
     const st = S.state;
     if (!st) return navbar() + `<div class="balwrap">${sk(70, '70%', '8px 0')}${sk(20, '40%', '0 0 12px')}</div>${sk(220, 'auto', '0 0 12px')}${sk(120)}${sk(300)}`;
@@ -181,8 +234,9 @@
         <div class="tot"><span style="color:var(--t2)">Trial P&amp;L so far</span><b class="${tp.total_pnl_usd > 0 ? 'up' : tp.total_pnl_usd < 0 ? 'dn' : ''}">${sUsd(tp.total_pnl_usd)}</b></div></div>
       ${shadowCard(st.shadow)}
       ${mayhemCard(st.mayhem, st.mayhem_trench)}
-      <div class="sec"><h2>Agents · ${AGENTS.filter(a => a.id !== 'copy' && alive(a.id)).length} running</h2></div>
-      <div class="car">${AGENTS.filter(a => a.id !== 'copy').map(agentCard).join('')}</div>
+      ${agentChartsSection()}
+      <div class="sec"><h2>Agents · ${AGENTS.filter(a => alive(a.id)).length} running</h2></div>
+      <div class="car">${AGENTS.map(agentCard).join('')}</div>
       <div class="sec"><h2>Activity</h2><button data-go="activity">See all</button></div>
       ${activityLegend()}
       <ul class="rows card actbox">${rows.length ? rows.map(actRow).join('') : '<li class="emptyrow">Nothing yet tonight</li>'}</ul>
@@ -228,6 +282,10 @@
       const mh = st.mayhem || c || {};
       big = `${mh.created || 0} coins`; sub = `${mh.label || 'MAYHEM PAPER'} · ${usd(mh.equity ?? mh.start_stack)} · ${mh.open || 0} open`;
       body = `<div class="pills"><span class="mp">SIMULATED</span><span class="mp ${(mh.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(mh.realized_usd || 0)}</span><span class="mp">rewards ${usd(mh.creator_rewards_usd || 0, 2)}</span></div><div class="sub">Creates a Mayhem coin every 3 min at the 0.06 SOL minimum, sells all on first profit</div>`;
+    } else if (a.id === 'copy') {
+      const cp = ((S.agentCharts || {}).agents || []).find(x => x.id === 'copy') || {};
+      big = `${cp.trades || 0} paper trades`; sub = `${cp.label || 'CHALLENGE PAPER v2'} · ${usd(cp.equity ?? cp.start_stack)} · ${cp.open || 0} open`;
+      body = `<div class="pills"><span class="mp ${(cp.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(cp.realized_usd || 0)} realized</span>${cp.lag && cp.lag.median_s != null ? `<span class="mp">lag ${cp.lag.median_s}s</span>` : ''}</div>`;
     } else if (a.id === 'mayhem_trench') {
       const tr = st.mayhem_trench || c || {};
       big = `${tr.trades || 0} paper trades`; sub = `${tr.label || 'MAYHEM TRENCH PAPER'} · ${usd(tr.equity ?? tr.start_stack)} · ${tr.open || 0} open`;
@@ -256,7 +314,7 @@
   // ---------- AGENTS TAB
   function agentsTab() {
     if (!S.state || !S.agents) return `<div class="sec"><h2>Agents</h2></div>${sk(200)}${sk(200)}${sk(200)}`;
-    return `<div class="sec"><h2>Agents</h2></div>` + AGENTS.filter(a => a.id !== 'copy').map(a => {
+    return `<div class="sec"><h2>Agents</h2></div>` + AGENTS.map(a => {
       const c = S.state.agents[a.id] || {}, d = S.agents.decisions[a.id] || [];
       const riskLocked = a.id === 'risk' && S.state.open_positions.length;
       return `<div class="card agent"><div class="hd"><i style="width:10px;height:10px;border-radius:50%;background:${alive(a.id) ? '#00d35a' : '#636366'}"></i><span class="nm">${a.name}</span>
@@ -376,11 +434,19 @@
   function render(animate) {
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
     if (!DP) { view.innerHTML = `<div class="gate"><h1>Grok Bot Desk</h1><p>Open your private link once on this phone. It looks like this app's address with <b>#d=</b> at the end. Ask Grok Bot for it.</p></div>`; return; }
-    view.innerHTML = S.tab === 'home' ? home() : S.tab === 'agents' ? agentsTab() : S.tab === 'activity' ? activityTab() : accountTab();
+    view.innerHTML = S.tab === 'home' ? home() : S.tab === 'agents' ? agentsTab() : S.tab === 'activity' ? activityTab() : S.tab === 'charts' ? chartsTab() : accountTab();
     if (S.tab === 'home') { drawHome(animate); document.querySelectorAll('canvas[data-ring]').forEach(cv => DeskChart.ring(cv, cv.dataset.ring === '' ? null : +cv.dataset.ring, S.account && S.account.settings.analyst.min_score)); }
+    if (S.tab === 'home' || S.tab === 'charts') drawAgentCharts();
     if (S.searching) { const q = $('#q'); q.oninput = () => { S.q = q.value; searchResults(); }; searchResults(); }
   }
+  document.addEventListener('change', e => {
+    if (e.target && e.target.id === 'ach-agent') {
+      S.chartAgent = e.target.value; LS.setItem('chartAgent', S.chartAgent); S.chartMint = ''; LS.removeItem('chartMint'); render(false);
+    }
+  });
   document.addEventListener('click', async e => {
+    const chip = e.target.closest('[data-ach-mint]');
+    if (chip) { e.preventDefault(); S.chartMint = chip.dataset.achMint; LS.setItem('chartMint', S.chartMint); render(false); return; }
     if (e.target.closest('a[href^="http"]')) return;  // Live chart / socials / FOMO links open normally
     const t = e.target.closest('[data-tab],[data-go],[data-range],[data-coin],[data-act],[data-settings]'); if (!t) return;
     if (t.dataset.tab || t.dataset.go) { S.tab = t.dataset.tab || t.dataset.go; S.searching = false; sheet.hidden = true; S.coin = null; render(true); scrollTo(0, 0); }
@@ -400,7 +466,7 @@
     }
   });
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.installEvt = e; if (S.tab === 'account') render(); });
-  window.addEventListener('resize', () => { if (S.tab === 'home') drawHome(false); if (S.coin && S.coin.mode === 'coin' && S.coin.data && !S.coin.data.missing) drawCandles(S.coin.data); });
+  window.addEventListener('resize', () => { if (S.tab === 'home') drawHome(false); if (S.tab === 'home' || S.tab === 'charts') drawAgentCharts(); if (S.coin && S.coin.mode === 'coin' && S.coin.data && !S.coin.data.missing) drawCandles(S.coin.data); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && DP) refresh(); });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   setInterval(() => { const el = $('#tleft'); if (el && S.coin && S.coin.data && S.coin.data.exit) el.textContent = tleft(S.coin.data.exit.timeout_at); }, 30000);

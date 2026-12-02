@@ -89,5 +89,98 @@
     x.fillStyle = '#fff'; x.font = '600 30px -apple-system,system-ui,Roboto,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(score == null ? '–' : Math.round(score), cx, cy);
   }
-  window.DeskChart = { line, candles, ring, reduced };
+
+  const MARK = {
+    cupsey_buy: '#ffd60a', cupsey_sell: '#ff9f0a',
+    entry: '#0a84ff', buy: '#0a84ff',
+    initials: '#00c7be',
+    exit: '#ff453a', sell: '#ff453a'
+  };
+
+  // Equity / cash line, color from the agent. marks optional.
+  function equity(cv, pts, startValue, color, win, prog) {
+    const { x, w, h } = setup(cv);
+    const padT = 28, padB = 16, col = color || C.green;
+    const t0 = win ? win[0] : (pts.length ? ts(pts[0].t) : Date.now() - 3600000);
+    const t1 = win ? win[1] : Date.now();
+    let P = (pts || []).map(p => ({ t: ts(p.t), v: p.v })).filter(p => p.t && p.t <= t1);
+    const before = P.filter(p => p.t < t0).pop();
+    P = P.filter(p => p.t >= t0);
+    if (before) P.unshift({ t: t0, v: before.v });
+    if (P.length) P.push({ t: Math.min(Date.now(), t1), v: P[P.length - 1].v });
+    if (P.length < 2) {
+      x.fillStyle = C.t2; x.font = '14px system-ui,Roboto,sans-serif'; x.textAlign = 'center';
+      x.fillText('Waiting for the first trade', w / 2, h / 2); return { empty: true };
+    }
+    let lo = Math.min(startValue ?? Infinity, ...P.map(p => p.v)), hi = Math.max(startValue ?? -Infinity, ...P.map(p => p.v));
+    if (!isFinite(lo)) { lo = 0; hi = 1; }
+    if (hi - lo < Math.max(1e-6, Math.abs(hi) * 0.01)) { const m = (hi + lo) / 2, d = Math.max(Math.abs(m) * 0.02, 0.5); lo = m - d; hi = m + d; }
+    const X = t => (t - t0) / Math.max(1, t1 - t0) * w, Y = v => padT + (1 - (v - lo) / (hi - lo)) * (h - padT - padB);
+    if (startValue != null) {
+      x.save(); x.setLineDash([3, 4]); x.strokeStyle = C.t3; x.lineWidth = 1;
+      x.beginPath(); x.moveTo(0, Y(startValue)); x.lineTo(w, Y(startValue)); x.stroke(); x.restore();
+      x.fillStyle = C.t2; x.font = '600 11px system-ui,Roboto,sans-serif'; x.textAlign = 'left'; x.fillText('$' + startValue, 6, Y(startValue) - 3);
+    }
+    const n = Math.max(2, Math.floor(P.length * (prog ?? 1)));
+    const Q = P.slice(0, n);
+    const g = x.createLinearGradient(0, padT, 0, h);
+    g.addColorStop(0, col + '48'); g.addColorStop(1, col + '00');
+    x.beginPath(); Q.forEach((p, i) => { const px = X(p.t), py = Y(p.v); i ? x.lineTo(px, py) : x.moveTo(px, py); });
+    x.save(); x.lineTo(X(Q[Q.length - 1].t), h); x.lineTo(X(Q[0].t), h); x.closePath(); x.fillStyle = g; x.fill(); x.restore();
+    x.beginPath(); Q.forEach((p, i) => { const px = X(p.t), py = Y(p.v); i ? x.lineTo(px, py) : x.moveTo(px, py); });
+    x.strokeStyle = col; x.lineWidth = 2; x.lineJoin = 'round'; x.stroke();
+    const last = Q[Q.length - 1]; x.fillStyle = col; x.beginPath(); x.arc(X(last.t), Y(last.v), 3.5, 0, 7); x.fill();
+    x.fillStyle = '#fff'; x.font = '600 12px system-ui,Roboto,sans-serif'; x.textAlign = 'right';
+    x.fillText('$' + last.v.toFixed(2), w - 6, Math.max(14, Y(last.v) - 8));
+    return { empty: false };
+  }
+
+  // Price line with agent/cupsey marks. pts [{t,v}], marks [{t,v,kind,label}], lines [{price,color,dash,label}]
+  function priceLine(cv, pts, marks, lines, color) {
+    const { x, w, h } = setup(cv);
+    const padT = 36, padB = 16, padR = 4, col = color || C.cyan;
+    let P = (pts || []).map(p => ({ t: ts(p.t), v: +p.v })).filter(p => p.t && isFinite(p.v));
+    (marks || []).forEach(m => { if (m.v != null && m.t) P.push({ t: ts(m.t), v: +m.v }); });
+    P.sort((a, b) => a.t - b.t);
+    if (P.length < 2) {
+      x.fillStyle = C.t2; x.font = '14px system-ui,Roboto,sans-serif'; x.textAlign = 'center';
+      x.fillText('No price ticks yet', w / 2, h / 2); return { empty: true };
+    }
+    const t0 = P[0].t, t1 = Math.max(P[P.length - 1].t, Date.now());
+    let lo = Math.min(...P.map(p => p.v)), hi = Math.max(...P.map(p => p.v));
+    (lines || []).forEach(l => { if (l.price) { lo = Math.min(lo, l.price); hi = Math.max(hi, l.price); } });
+    if (hi === lo) { hi *= 1.02; lo *= 0.98; }
+    const lg = lo > 0 && hi / lo > 8, f = v => lg ? Math.log(Math.max(v, lo)) : v, flo = f(lo), fhi = f(hi);
+    const X = t => (t - t0) / Math.max(1, t1 - t0) * (w - padR), Y = v => padT + (1 - (f(v) - flo) / (fhi - flo)) * (h - padT - padB);
+    (lines || []).forEach(l => {
+      if (!l.price) return;
+      x.save(); x.setLineDash(l.dash ? [5, 4] : []); x.strokeStyle = l.color || C.t3; x.lineWidth = 1;
+      x.beginPath(); x.moveTo(0, Y(l.price)); x.lineTo(w, Y(l.price)); x.stroke(); x.restore();
+      x.fillStyle = l.color || C.t2; x.font = '600 11px system-ui,Roboto,sans-serif'; x.textAlign = 'left';
+      x.textBaseline = 'bottom'; x.fillText(l.label || '', 4, Y(l.price) - 2);
+    });
+    x.beginPath(); P.forEach((p, i) => { const px = X(p.t), py = Y(p.v); i ? x.lineTo(px, py) : x.moveTo(px, py); });
+    x.strokeStyle = col; x.lineWidth = 2; x.lineJoin = 'round'; x.stroke();
+    x.font = '600 11px system-ui,Roboto,sans-serif'; x.textBaseline = 'bottom';
+    const placed = [];
+    (marks || []).filter(m => m.t && ts(m.t)).forEach(m => {
+      const mt = ts(m.t), mv = m.v != null ? +m.v : (P.filter(p => p.t <= mt).pop() || P[0]).v;
+      const label = m.label || m.kind, tw = x.measureText(label).width + 10;
+      const cx = Math.min(w - tw / 2 - 2, Math.max(tw / 2 + 2, X(mt)));
+      let row = 0; while (placed.some(p => p.row === row && Math.abs(p.cx - cx) < (p.tw + tw) / 2 + 4)) row++;
+      placed.push({ cx, tw, row });
+      const yTop = 16 + row * 18;
+      const fill = MARK[m.kind] || col;
+      x.fillStyle = fill;
+      x.beginPath(); x.roundRect ? x.roundRect(cx - tw / 2, yTop - 15, tw, 15, 7) : x.rect(cx - tw / 2, yTop - 15, tw, 15); x.fill();
+      x.fillStyle = (m.kind === 'cupsey_buy' || m.kind === 'initials') ? '#000' : '#fff';
+      x.textAlign = 'center'; x.fillText(label, cx, yTop - 2);
+      x.strokeStyle = fill; x.lineWidth = 1; x.beginPath(); x.moveTo(X(mt), yTop); x.lineTo(X(mt), Y(mv)); x.stroke();
+      x.fillStyle = fill; x.beginPath(); x.arc(X(mt), Y(mv), 3.5, 0, 7); x.fill();
+    });
+    return { empty: false };
+  }
+
+  window.DeskChart = { line, candles, ring, equity, priceLine, reduced };
+
 })();
