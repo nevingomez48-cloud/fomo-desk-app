@@ -1,6 +1,6 @@
 // Per-coin candlestick chart built on TradingView Lightweight Charts (Apache-2.0, self-hosted in vendor/).
 // pump.fun-style: candles + volume bars, market cap (USD) or price on the y-axis, 1s/1m/5m/15m intervals,
-// our markers (his buys/sells, our entry, +25% initials, TP/SL, exit) and price lines. No network calls here.
+// our markers (his buys/sells, our entry, +25% close, +10% stop, TP/SL, exit) and price lines. No network calls here.
 (() => {
   'use strict';
   const C = { bg: '#0b0d11', grid: '#161a21', text: '#8b93a1', up: '#2ecc71', down: '#f0455a', cross: '#5b6270' };

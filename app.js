@@ -325,9 +325,9 @@
       </div>` : '';
     const links = coin ? `<div class="chartrow" style="padding:0 var(--g) 8px;display:flex;gap:8px">${chartBtn(coin.chart_url)}<a class="chartbtn" href="${href(coin.coin_url)}" target="_blank" rel="noopener noreferrer">Open on FOMO</a></div>` : '';
     const legend = ag && (ag.id === 'ardin' || ag.id === 'ardin_30')
-      ? `<div class="leg"><span><i style="background:${esc(ag.color || '#a3e635')}"></i>Ardin buy</span><span><i style="background:#ff8a65"></i>Ardin sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#30d158"></i>Take profit +15%</span><span><i style="background:#ff453a"></i>Stop loss -5%</span></div>`
+      ? `<div class="leg"><span><i style="background:${esc(ag.color || '#a3e635')}"></i>Ardin buy</span><span><i style="background:#ff8a65"></i>Ardin sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#30d158"></i>+25% close</span><span><i style="background:#ffd60a"></i>+10% stop</span><span><i style="background:#ff453a"></i>Stop −5%</span></div>`
       : ag && (ag.id === 'copy' || ag.id === 'copy_30')
-      ? `<div class="leg"><span><i style="background:#ffd60a"></i>Cupsey buy</span><span><i style="background:#ff9f0a"></i>Cupsey sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:${esc(ag.color || '#00c7be')}"></i>+25% initials</span><span><i style="background:#ff453a"></i>Exit</span></div>`
+      ? `<div class="leg"><span><i style="background:#ffd60a"></i>Cupsey buy</span><span><i style="background:#ff9f0a"></i>Cupsey sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:${esc(ag.color || '#00c7be')}"></i>+25% close</span><span><i style="background:#ffd60a"></i>+10% stop</span><span><i style="background:#ff453a"></i>Stop −30%</span></div>`
       : `<div class="leg"><span><i style="background:#0a84ff"></i>Buy</span><span><i style="background:#ff453a"></i>Sell</span><span><i style="background:${esc(col)}"></i>Price</span></div>`;
     return `<div class="sec"><h2>Agent Charts</h2><span class="note" style="padding:0">PAPER · one chart, switch agent</span></div>
       <div class="ach">
@@ -437,14 +437,14 @@
     } else if (a.id === 'ardin' || a.id === 'ardin_30') {
       const ar = ((S.agentCharts || {}).agents || []).find(x => x.id === a.id) || {};
       big = `${ar.trades || 0} paper trades`; sub = `${ar.label || (a.id === 'ardin_30' ? 'ARDIN COPY PAPER $30' : 'ARDIN COPY PAPER')} · ${usd(ar.equity ?? ar.start_stack)} · ${ar.open || 0} open`;
-      body = `<div class="pills"><span class="mp">SIMULATED</span><span class="mp ${(ar.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ar.realized_usd || 0)} realized</span><span class="mp" style="color:var(--red)">stop -5%</span><span class="mp" style="color:var(--green)">take +15%</span></div>`;
+      body = `<div class="pills"><span class="mp">SIMULATED</span><span class="mp ${(ar.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ar.realized_usd || 0)} realized</span><span class="mp" style="color:var(--red)">stop −5%</span><span class="mp" style="color:var(--green)">arm +15% · lock +10%</span><span class="mp" style="color:var(--green)">close +25%</span></div>`;
     } else if (a.id === 'mayhem_trench') {
       const tr = st.mayhem_trench || c || {};
       big = `${tr.trades || 0} paper trades`; sub = `${tr.label || 'MAYHEM TRENCH PAPER'} · ${usd(tr.equity ?? tr.start_stack)} · ${tr.open || 0} open`;
       body = `<div class="pills"><span class="mp">ticket ${usd(tr.ticket_usd || 20)}</span><span class="mp ${(tr.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(tr.realized_usd || 0)}</span>${tr.avg_slippage_pct != null ? `<span class="mp">slip ${tr.avg_slippage_pct.toFixed(2)}%</span>` : ''}</div><div class="sub">Reactivates quiet Mayhem coins with mcap ≥ $600, sells all on the first uptick after fees, or if the price stays below buy-in for 60 seconds</div>`;
     } else {
       big = 'Guarding'; sub = c.open ? `${c.open} open position${c.open > 1 ? 's' : ''}` : (c.last_exit ? `${c.last_exit.reason === 'stop' ? 'Stopped' : 'Trailed out'} · ${esc(c.last_exit.coin)} ${sUsd(c.last_exit.pnl_usd)}` : 'No open positions');
-      body = `<div class="pills"><span class="mp" style="color:var(--red)">stop -${c.stop_pct}%</span><span class="mp" style="color:var(--green)">trail ${c.trail_pct}%</span></div>`;
+      body = `<div class="pills"><span class="mp" style="color:var(--red)">stop −30%</span><span class="mp" style="color:var(--green)">arm +15% · lock +10%</span><span class="mp" style="color:var(--green)">close +25%</span></div>`;
     }
     return `<div class="ac"><div class="an"><i style="background:${alive(a.id) ? a.color : '#636366'}"></i>${a.name}</div><div class="big" style="color:${a.color}">${big}</div><div class="sub">${sub}</div><div class="body">${body}</div></div>`;
   }
