@@ -136,7 +136,7 @@
   }
 
   // Price line with agent/cupsey marks. pts [{t,v}], marks [{t,v,kind,label}], lines [{price,color,dash,label}]
-  function priceLine(cv, pts, marks, lines, color) {
+  function priceLine(cv, pts, marks, lines, color, open) {
     const { x, w, h } = setup(cv);
     const padT = 36, padB = 16, padR = 4, col = color || C.cyan;
     let P = (pts || []).map(p => ({ t: ts(p.t), v: +p.v })).filter(p => p.t && isFinite(p.v));
@@ -146,11 +146,31 @@
       x.fillStyle = C.t2; x.font = '14px system-ui,Roboto,sans-serif'; x.textAlign = 'center';
       x.fillText('No price ticks yet', w / 2, h / 2); return { empty: true };
     }
-    const t0 = P[0].t, last = P[P.length - 1].t, now = Date.now();
-    const pad = Math.max(45_000, (last - t0) * 0.12);
-    // Stretch to now only when the coin still has recent ticks; a closed 7s trade
-    // must not be squashed against the left edge of an hours-long axis.
-    const t1 = (now - last < 15 * 60_000) ? now : last + pad;
+    const now = Date.now();
+    const markTs = (marks || []).map(m => ts(m.t)).filter(Boolean).sort((a, b) => a - b);
+    let t0, t1;
+    if (markTs.length) {
+      // Closed trades zoom to the marks so a short copy is not pinned to the left
+      // of hours of later candles. Open coins run from the first mark to now.
+      const m0 = markTs[0], m1 = markTs[markTs.length - 1];
+      const pad = Math.max(60_000, (m1 - m0) * 0.15);
+      t0 = m0 - pad;
+      t1 = open ? Math.max(m1 + pad, now) : m1 + pad;
+    } else {
+      const last = P[P.length - 1].t;
+      const pad = Math.max(45_000, (last - P[0].t) * 0.12);
+      t0 = P[0].t;
+      t1 = (open || now - last < 15 * 60_000) ? now : last + pad;
+    }
+    const before = P.filter(p => p.t < t0).pop();
+    const after = P.find(p => p.t > t1);
+    P = P.filter(p => p.t >= t0 && p.t <= t1);
+    if (before) P.unshift({ t: t0, v: before.v });
+    if (after) P.push({ t: t1, v: after.v });
+    if (P.length < 2) {
+      x.fillStyle = C.t2; x.font = '14px system-ui,Roboto,sans-serif'; x.textAlign = 'center';
+      x.fillText('No price ticks yet', w / 2, h / 2); return { empty: true };
+    }
     let lo = Math.min(...P.map(p => p.v)), hi = Math.max(...P.map(p => p.v));
     (lines || []).forEach(l => { if (l.price) { lo = Math.min(lo, l.price); hi = Math.max(hi, l.price); } });
     if (hi === lo) { hi *= 1.02; lo *= 0.98; }

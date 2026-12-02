@@ -209,7 +209,7 @@
     const t0 = pts.length ? Date.parse(pts[0].t) : Date.now() - 3600000;
     if (eq) DeskChart.equity(eq, pts, ag.start_stack || 200, ag.color, [t0, Date.now()], 1);
     const coin = chartsCoin(ag);
-    if (px) DeskChart.priceLine(px, (coin && coin.price) || [], (coin && coin.marks) || [], (coin && coin.lines) || [], ag.color);
+    if (px) DeskChart.priceLine(px, (coin && coin.price) || [], (coin && coin.marks) || [], (coin && coin.lines) || [], ag.color, !!(coin && coin.open));
   }
   function chartsTab() {
     return navbar() + agentChartsSection();
