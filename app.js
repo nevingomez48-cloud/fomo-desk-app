@@ -21,7 +21,7 @@
   const AGENTS = () => followOnly() ? FOLLOW_AGENTS : ALL_AGENTS;
   const POLL_MS = 30000;
   const S = { tab: 'home', range: LS.getItem('range') || 'LIVE', head: null, state: null, chart: null, activity: null, agents: null, account: null,
-    agentCharts: null, chartAgent: LS.getItem('chartAgent') || 'copy', chartMint: LS.getItem('chartMint') || '',
+    agentCharts: null, chartAgent: LS.getItem('chartAgent') || 'copy', chartMint: LS.getItem('chartMint') || '', ccIv: LS.getItem('ccIv') || 'auto', ccMode: LS.getItem('ccMode') || 'mcap',
     lastOk: null, err: null, retryAt: 0, coin: null, actPage: 1, installEvt: null, q: '' };
 
   // ---------- secret link: #d=DATA_PATH&t=APP_TOKEN (fragment never reaches the server)
@@ -159,6 +159,57 @@
       </div>`;
   }
 
+  // ---------- per-coin candlestick chart (pump.fun style, lightweight-charts)
+  function coinSeries(coin) { return coin && ((S.agentCharts || {}).series || {})[coin.mint] || null; }
+  function resolveIv(coin) {
+    const sr = coinSeries(coin), tk = (coin && coin.ticks) || [];
+    const hasBase = !!(sr && sr.c && sr.c.length), hasTk = tk.length >= 2;
+    let iv = S.ccIv;
+    if (iv === 'auto') {
+      const mt = ((coin && coin.marks) || []).map(m => Date.parse(m.t) / 1000).filter(Boolean);
+      const dur = mt.length ? Math.max(...mt) - Math.min(...mt) : 1e9;
+      iv = (!hasBase && hasTk) || (coin && !coin.open && dur <= 300 && tk.length >= 3) ? '1s' : '1m';
+    }
+    if (iv === '1s' && !hasTk && hasBase) iv = '1m';
+    if (iv !== '1s' && !hasBase && hasTk) iv = '1s';
+    return iv;
+  }
+  function coinChartBlock(coin, col) {
+    if (!coin) return '<div class="emptyrow">No coin chart yet</div>';
+    const iv = resolveIv(coin), sr = coinSeries(coin);
+    const src = !sr || !sr.c.length ? 'Observed trades only' : sr.src === 'pump.fun' ? 'pump.fun' : 'GeckoTerminal';
+    const ivs = ['1s', '1m', '5m', '15m'].map(k => `<button type="button" data-cc-iv="${k}" class="${iv === k ? 'on' : ''}">${k}</button>`).join('');
+    const md = ['mcap', 'price'].map(k => `<button type="button" data-cc-mode="${k}" class="${S.ccMode === k ? 'on' : ''}">${k === 'mcap' ? 'MCap' : 'Price'}</button>`).join('');
+    return `<div class="cc">
+      <div class="cc-head"><div><div class="cc-name">${esc(coin.symbol || coin.name)} <small>${S.ccMode === 'mcap' ? 'Market cap' : 'Price'} · USD</small></div>
+        <div class="cc-val" id="cc-val">–</div></div><div class="cc-chg" id="cc-chg"></div></div>
+      <div class="cc-bar"><div class="seg">${ivs}</div><div class="seg">${md}</div></div>
+      <div class="cc-ohlc" id="cc-ohlc">${esc(src)}${iv === '1s' ? ' · 1s candles from the trades we observed' : ''}</div>
+      <div class="cc-box" id="ach-px"></div></div>`;
+  }
+  function ccFmt(v) { return S.ccMode === 'mcap' ? CoinChart.fmtBig(v) : CoinChart.fmtPrice(v); }
+  function mountCoinChart(ag, coin) {
+    const box = document.getElementById('ach-px'); if (!box) return;
+    if (S.cc) { try { S.cc.destroy(); } catch (_) {} S.cc = null; }
+    if (!window.LightweightCharts || !window.CoinChart) { box.innerHTML = '<div class="emptyrow">Chart library did not load</div>'; return; }
+    const sr = coinSeries(coin) || { c: [], supply: 1e9 };
+    const iv = resolveIv(coin);
+    const val = document.getElementById('cc-val'), chg = document.getElementById('cc-chg'), oh = document.getElementById('cc-ohlc');
+    const base = oh ? oh.textContent : '';
+    const cc = CoinChart.mount(box, {
+      iv, mode: S.ccMode, color: ag.color, open: !!coin.open,
+      onData: d => {
+        if (!d || !val) return;
+        val.textContent = ccFmt(d.last[4] * d.m);
+        const ch = d.first[1] ? (d.last[4] / d.first[1] - 1) * 100 : 0;
+        chg.textContent = (ch >= 0 ? '+' : '') + ch.toFixed(1) + '%'; chg.className = 'cc-chg ' + (ch >= 0 ? 'up' : 'dn');
+      },
+      onHover: h => { if (!oh) return; oh.textContent = h ? `O ${ccFmt(h.o)}  H ${ccFmt(h.h)}  L ${ccFmt(h.l)}  C ${ccFmt(h.c)}  Vol ${CoinChart.fmtBig(h.v)}` : base; },
+    });
+    if (!cc) return;
+    cc.set({ base: sr.c, supply: sr.supply, ticks: coin.ticks || [], marks: coin.marks || [], lines: coin.lines || [], open: !!coin.open, live_px: coin.open ? coin.live_px : null });
+    S.cc = cc; S.ccCoin = coin.mint; S.ccAgent = ag.id;
+  }
   function chartsAgent() {
     const list = (S.agentCharts && S.agentCharts.agents) || [];
     return list.find(a => a.id === S.chartAgent) || list[0] || null;
@@ -196,18 +247,18 @@
         ${stats}
         <div class="chart"><canvas id="ach-eq" style="height:180px"></canvas></div>
         <p class="note" style="padding-top:0">${ag ? esc(ag.name) + ' · $' + (ag.start_stack || 200) + ' stack' : ''}</p>
-        <div class="chart price"><canvas id="ach-px" style="height:240px"></canvas></div>
+        ${coinChartBlock(coin, col)}
         ${legend}${links}
       </div>`;
   }
   function drawAgentCharts() {
     const ag = chartsAgent(); if (!ag) return;
-    const eq = document.getElementById('ach-eq'), px = document.getElementById('ach-px');
+    const eq = document.getElementById('ach-eq');
     const pts = ag.equity_points || [];
     const t0 = pts.length ? Date.parse(pts[0].t) : Date.now() - 3600000;
     if (eq) DeskChart.equity(eq, pts, ag.start_stack || 200, ag.color, [t0, Date.now()], 1);
     const coin = chartsCoin(ag);
-    if (px) DeskChart.priceLine(px, (coin && coin.price) || [], (coin && coin.marks) || [], (coin && coin.lines) || [], ag.color, !!(coin && coin.open));
+    if (coin) mountCoinChart(ag, coin);
   }
   function chartsTab() {
     return navbar() + agentChartsSection();
@@ -456,6 +507,9 @@
     }
   });
   document.addEventListener('click', async e => {
+    const ivb = e.target.closest('[data-cc-iv]'), mdb = e.target.closest('[data-cc-mode]');
+    if (ivb) { S.ccIv = ivb.dataset.ccIv; LS.setItem('ccIv', S.ccIv); render(false); return; }
+    if (mdb) { S.ccMode = mdb.dataset.ccMode; LS.setItem('ccMode', S.ccMode); render(false); return; }
     const chip = e.target.closest('[data-ach-mint]');
     if (chip) { e.preventDefault(); S.chartMint = chip.dataset.achMint; LS.setItem('chartMint', S.chartMint); render(false); return; }
     if (e.target.closest('a[href^="http"]')) return;  // Live chart / socials / FOMO links open normally
