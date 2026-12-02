@@ -157,9 +157,9 @@
     const tTot = (t.realized_usd || 0);
     return `<div class="sec"><h2>Mayhem</h2><span class="note" style="padding:0">PAPER · SIMULATED · own $200 stacks</span></div>
       <div class="card trial">
-        <div class="h"><span>Creator · min 0.06 SOL every 3 min · sell on first profit</span><span>${m.open || 0} open · ${m.created || 0} coins</span></div>
-        <div class="tot"><span style="color:var(--t2)">Creator P&amp;L · rewards ${usd(m.creator_rewards_usd || 0, 2)}</span><b class="${mTot > 0 ? 'up' : mTot < 0 ? 'dn' : ''}">${sUsd(mTot)}</b></div>
-        <div class="h" style="border-top:1px solid var(--sep)"><span>Trench · mcap ≥ $600 quiet · $20 ticket · first uptick</span><span>${t.open || 0} open · ${t.trades || 0} trades</span></div>
+        <div class="h"><span>Creator · min 0.06 SOL · first tick · 10s cap</span><span>${m.open || 0} open · ${m.created || 0} coins</span></div>
+        <div class="tot"><span style="color:var(--t2)">Realized ${sUsd(mTot)} · rewards ${usd(m.creator_rewards_usd || 0, 2)} · incl. ${sUsd(mTot + (m.creator_rewards_usd || 0))}</span><b class="${(mTot + (m.creator_rewards_usd || 0)) > 0 ? 'up' : (mTot + (m.creator_rewards_usd || 0)) < 0 ? 'dn' : ''}">${sUsd(mTot + (m.creator_rewards_usd || 0))}</b></div>
+        <div class="h" style="border-top:1px solid var(--sep)"><span>Trench · mcap ≥ $600 quiet · $20 ticket · first uptick or 60s below buy-in</span><span>${t.open || 0} open · ${t.trades || 0} trades</span></div>
         <div class="tot"><span style="color:var(--t2)">Trench P&amp;L${t.avg_slippage_pct != null ? ' · slip ' + t.avg_slippage_pct.toFixed(2) + '%' : ''}</span><b class="${tTot > 0 ? 'up' : tTot < 0 ? 'dn' : ''}">${sUsd(tTot)}</b></div>
       </div>`;
   }
@@ -186,7 +186,7 @@
         <div><b>Cash</b><span>${usd(ag.cash)}</span></div>
         <div><b>Realized P&amp;L</b><span class="${(ag.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.realized_usd || 0)}</span></div>
         <div><b>Open</b><span>${ag.open || 0} · ${ag.trades || 0} trades</span></div>
-        ${(ag.id === 'copy' || ag.id === 'ardin') ? `<div><b>Detection lag</b><span>${esc(lag)}</span></div><div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div>` : `<div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div><div><b>Mode</b><span>${esc(ag.label || 'PAPER')}</span></div>`}
+        ${ag.id === 'mayhem' ? `<div><b>Creator rewards</b><span>${usd(ag.creator_rewards_usd || 0, 2)}</span></div><div><b>P&amp;L incl. rewards</b><span class="${((ag.pnl_incl_rewards_usd != null ? ag.pnl_incl_rewards_usd : (ag.realized_usd || 0) + (ag.creator_rewards_usd || 0)) >= 0) ? 'up' : 'dn'}">${sUsd(ag.pnl_incl_rewards_usd != null ? ag.pnl_incl_rewards_usd : (ag.realized_usd || 0) + (ag.creator_rewards_usd || 0))}</span></div>` : (ag.id === 'copy' || ag.id === 'ardin') ? `<div><b>Detection lag</b><span>${esc(lag)}</span></div><div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div>` : `<div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div><div><b>Mode</b><span>${esc(ag.label || 'PAPER')}</span></div>`}
       </div>` : '';
     const links = coin ? `<div class="chartrow" style="padding:0 var(--g) 8px;display:flex;gap:8px">${chartBtn(coin.chart_url)}<a class="chartbtn" href="${href(coin.coin_url)}" target="_blank" rel="noopener noreferrer">Open on FOMO</a></div>` : '';
     const legend = ag && ag.id === 'ardin'
@@ -284,7 +284,7 @@
     } else if (a.id === 'mayhem') {
       const mh = st.mayhem || c || {};
       big = `${mh.created || 0} coins`; sub = `${mh.label || 'MAYHEM PAPER'} · ${usd(mh.equity ?? mh.start_stack)} · ${mh.open || 0} open`;
-      body = `<div class="pills"><span class="mp">SIMULATED</span><span class="mp ${(mh.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(mh.realized_usd || 0)}</span><span class="mp">rewards ${usd(mh.creator_rewards_usd || 0, 2)}</span></div><div class="sub">Creates a Mayhem coin every 3 min at the 0.06 SOL minimum, sells all on first profit</div>`;
+      body = `<div class="pills"><span class="mp">SIMULATED</span><span class="mp ${(mh.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(mh.realized_usd || 0)}</span><span class="mp">rewards ${usd(mh.creator_rewards_usd || 0, 2)}</span><span class="mp">incl. ${sUsd((mh.realized_usd || 0) + (mh.creator_rewards_usd || 0))}</span></div><div class="sub">Creates a Mayhem coin at the 0.06 SOL minimum as soon as the last one is sold, sells all on the first uptick or downtick, and never holds more than 10 seconds</div>`;
     } else if (a.id === 'copy') {
       const cp = ((S.agentCharts || {}).agents || []).find(x => x.id === 'copy') || {};
       big = `${cp.trades || 0} paper trades`; sub = `${cp.label || 'CHALLENGE PAPER v2'} · ${usd(cp.equity ?? cp.start_stack)} · ${cp.open || 0} open`;
@@ -296,7 +296,7 @@
     } else if (a.id === 'mayhem_trench') {
       const tr = st.mayhem_trench || c || {};
       big = `${tr.trades || 0} paper trades`; sub = `${tr.label || 'MAYHEM TRENCH PAPER'} · ${usd(tr.equity ?? tr.start_stack)} · ${tr.open || 0} open`;
-      body = `<div class="pills"><span class="mp">ticket ${usd(tr.ticket_usd || 20)}</span><span class="mp ${(tr.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(tr.realized_usd || 0)}</span>${tr.avg_slippage_pct != null ? `<span class="mp">slip ${tr.avg_slippage_pct.toFixed(2)}%</span>` : ''}</div><div class="sub">Reactivates quiet Mayhem coins with mcap ≥ $600, sells all on first uptick</div>`;
+      body = `<div class="pills"><span class="mp">ticket ${usd(tr.ticket_usd || 20)}</span><span class="mp ${(tr.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(tr.realized_usd || 0)}</span>${tr.avg_slippage_pct != null ? `<span class="mp">slip ${tr.avg_slippage_pct.toFixed(2)}%</span>` : ''}</div><div class="sub">Reactivates quiet Mayhem coins with mcap ≥ $600, sells all on the first uptick after fees, or if the price stays below buy-in for 60 seconds</div>`;
     } else {
       big = 'Guarding'; sub = c.open ? `${c.open} open position${c.open > 1 ? 's' : ''}` : (c.last_exit ? `${c.last_exit.reason === 'stop' ? 'Stopped' : 'Trailed out'} · ${esc(c.last_exit.coin)} ${sUsd(c.last_exit.pnl_usd)}` : 'No open positions');
       body = `<div class="pills"><span class="mp" style="color:var(--red)">stop -${c.stop_pct}%</span><span class="mp" style="color:var(--green)">trail ${c.trail_pct}%</span></div>`;
