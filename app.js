@@ -133,7 +133,7 @@
     return days.sort((a, b) => b.date.localeCompare(a.date));
   }
   function dailyHomeCard() {
-    const d = dailyDays()[0];
+    const days = dailyDays(); const d = days.find(x => x.date === azToday()) || days[0];
     return `<div class="sec"><h2>Daily P&amp;L</h2><button data-go="daily">See all days</button></div>
       <div class="card dp-home" data-go="daily"><div class="dp-top"><div><div class="dp-date">Today · ${esc(dayLabel(d.date))}</div>
         <div class="dp-sub">${d.trades_count} trade${d.trades_count === 1 ? '' : 's'} · ${d.wins}W / ${d.losses}L</div></div>
