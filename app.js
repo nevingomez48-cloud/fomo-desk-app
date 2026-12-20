@@ -12,7 +12,7 @@
     { id: 'mayhem_trench', name: 'Mayhem Trench', color: '#5e5ce6' }];
   const FOLLOW_AGENTS = [
     { id: 'copy', name: 'Cupsey Follow', color: '#00c7be' },
-    { id: 'copy_30', name: 'Cupsey Follow $30', color: '#5eead4' },
+    { id: 'copy_30', name: 'Cupsey Mirror $200', color: '#5eead4' },
     { id: 'ardin', name: 'Ardin Follow', color: '#a3e635' },
     { id: 'ardin_30', name: 'Ardin Follow $30', color: '#bef264' }];
   const ALL_AGENTS = DESK_AGENTS.concat(FOLLOW_AGENTS);
@@ -117,7 +117,7 @@
   // ---------- t71u: Daily P&L + completed trades per Arizona day
   const AZ_TZ = 'America/Phoenix';
   const DAILY_AGENTS = [
-    { id: 'copy', short: 'Cupsey $200' }, { id: 'copy_30', short: 'Cupsey $30' },
+    { id: 'copy', short: 'Cupsey $200' }, { id: 'copy_30', short: 'Cupsey Mirror' },
     { id: 'ardin', short: 'Ardin $200' }, { id: 'ardin_30', short: 'Ardin $30' }];
   const azToday = () => new Date().toLocaleDateString('en-CA', { timeZone: AZ_TZ });
   const azTime = s => s ? new Date(s).toLocaleTimeString('en-US', { timeZone: AZ_TZ, hour: 'numeric', minute: '2-digit' }) : '';
@@ -384,7 +384,9 @@
     const links = coin ? `<div class="chartrow" style="padding:0 var(--g) 8px;display:flex;gap:8px">${chartBtn(coin.chart_url)}<a class="chartbtn" href="${href(coin.coin_url)}" target="_blank" rel="noopener noreferrer">Open on FOMO</a></div>` : '';
     const legend = ag && (ag.id === 'ardin' || ag.id === 'ardin_30')
       ? `<div class="leg"><span><i style="background:${esc(ag.color || '#a3e635')}"></i>Ardin buy</span><span><i style="background:#ff8a65"></i>Ardin sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#30d158"></i>+25% close</span><span><i style="background:#ffd60a"></i>+10% stop</span><span><i style="background:#ff453a"></i>Stop −5%</span></div>`
-      : ag && (ag.id === 'copy' || ag.id === 'copy_30')
+      : ag && ag.id === 'copy_30'
+      ? `<div class="leg"><span><i style="background:#ffd60a"></i>Cupsey buy</span><span><i style="background:#ff9f0a"></i>Cupsey sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#ff453a"></i>Stop −50%</span></div>`
+      : ag && ag.id === 'copy'
       ? `<div class="leg"><span><i style="background:#ffd60a"></i>Cupsey buy</span><span><i style="background:#ff9f0a"></i>Cupsey sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:${esc(ag.color || '#00c7be')}"></i>+25% close</span><span><i style="background:#ffd60a"></i>+10% stop</span><span><i style="background:#ff453a"></i>Stop −30%</span></div>`
       : `<div class="leg"><span><i style="background:#0a84ff"></i>Buy</span><span><i style="background:#ff453a"></i>Sell</span><span><i style="background:${esc(col)}"></i>Price</span></div>`;
     return `<div class="sec"><h2>Agent Charts</h2><span class="note" style="padding:0">PAPER · one chart, switch agent</span></div>
@@ -418,7 +420,7 @@
       const rows = (S.activity ? S.activity.rows : []).slice(0, 8);
       const opens = st.open_positions || [];
       return navbar() + `<div class="balwrap"><div class="balrow"><div class="bal" id="bal">Follow traders</div><span class="pill paper">PAPER</span></div>
-        <div class="chg">Cupsey Follow and Ardin Follow · $200 and $30 stacks</div></div>
+        <div class="chg">Cupsey Follow, Cupsey Mirror $200 and Ardin Follow</div></div>
         ${agentChartsSection()}
         ${dailyHomeCard()}
         <div class="sec"><h2>Agents · ${AGENTS().filter(a => alive(a.id)).length} running</h2></div>
@@ -490,7 +492,7 @@
       body = `<div class="pills"><span class="mp">SIMULATED</span><span class="mp ${(mh.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(mh.realized_usd || 0)}</span><span class="mp">rewards ${usd(mh.creator_rewards_usd || 0, 2)}</span><span class="mp">incl. ${sUsd((mh.realized_usd || 0) + (mh.creator_rewards_usd || 0))}</span></div><div class="sub">Creates a Mayhem coin at the 0.06 SOL minimum as soon as the last one is sold, sells all on the first uptick or downtick, and never holds more than 10 seconds</div>`;
     } else if (a.id === 'copy' || a.id === 'copy_30') {
       const cp = ((S.agentCharts || {}).agents || []).find(x => x.id === a.id) || {};
-      const defLabel = a.id === 'copy_30' ? 'CHALLENGE PAPER v2 $30' : 'CHALLENGE PAPER v2';
+      const defLabel = a.id === 'copy_30' ? 'CUPSEY MIRROR $200' : 'CHALLENGE PAPER v2';
       big = `${cp.trades || 0} paper trades`; sub = `${cp.label || defLabel} · ${usd(cp.equity ?? cp.start_stack)} · ${cp.open || 0} open`;
       body = `<div class="pills"><span class="mp ${(cp.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(cp.realized_usd || 0)} realized</span>${cp.lag && cp.lag.median_s != null ? `<span class="mp">lag ${cp.lag.median_s}s</span>` : ''}</div>`;
     } else if (a.id === 'ardin' || a.id === 'ardin_30') {
