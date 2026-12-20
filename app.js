@@ -14,7 +14,7 @@
     { id: 'copy', name: 'Cupsey Follow', color: '#00c7be' },
     { id: 'copy_30', name: 'Cupsey Mirror $200', color: '#5eead4' },
     { id: 'ardin', name: 'Ardin Follow', color: '#a3e635' },
-    { id: 'ardin_30', name: 'Ardin Follow $30', color: '#bef264' }];
+    { id: 'ardin_30', name: '5appwE Follow $200', color: '#bef264' }];
   const ALL_AGENTS = DESK_AGENTS.concat(FOLLOW_AGENTS);
   const AGENT_BY = Object.fromEntries(ALL_AGENTS.map(a => [a.id, a]));
   const followOnly = () => !!(S.state && S.state.follow_only);
@@ -118,7 +118,7 @@
   const AZ_TZ = 'America/Phoenix';
   const DAILY_AGENTS = [
     { id: 'copy', short: 'Cupsey $200' }, { id: 'copy_30', short: 'Cupsey Mirror' },
-    { id: 'ardin', short: 'Ardin $200' }, { id: 'ardin_30', short: 'Ardin $30' }];
+    { id: 'ardin', short: 'Ardin $200' }, { id: 'ardin_30', short: '5appwE $200' }];
   const azToday = () => new Date().toLocaleDateString('en-CA', { timeZone: AZ_TZ });
   const azTime = s => s ? new Date(s).toLocaleTimeString('en-US', { timeZone: AZ_TZ, hour: 'numeric', minute: '2-digit' }) : '';
   const dayLabel = d => { const x = new Date(d + 'T12:00:00Z'); return x.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }); };
@@ -383,7 +383,7 @@
       </div>` : '';
     const links = coin ? `<div class="chartrow" style="padding:0 var(--g) 8px;display:flex;gap:8px">${chartBtn(coin.chart_url)}<a class="chartbtn" href="${href(coin.coin_url)}" target="_blank" rel="noopener noreferrer">Open on FOMO</a></div>` : '';
     const legend = ag && (ag.id === 'ardin' || ag.id === 'ardin_30')
-      ? `<div class="leg"><span><i style="background:${esc(ag.color || '#a3e635')}"></i>Ardin buy</span><span><i style="background:#ff8a65"></i>Ardin sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#30d158"></i>+25% close</span><span><i style="background:#ffd60a"></i>+10% stop</span><span><i style="background:#ff453a"></i>Stop −5%</span></div>`
+      ? `<div class="leg"><span><i style="background:${esc(ag.color || '#a3e635')}"></i>${ag.id === 'ardin_30' ? '5appwE' : 'Ardin'} buy</span><span><i style="background:#ff8a65"></i>${ag.id === 'ardin_30' ? '5appwE' : 'Ardin'} sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#30d158"></i>+25% close</span><span><i style="background:#ffd60a"></i>+10% stop</span><span><i style="background:#ff453a"></i>Stop −5%</span></div>`
       : ag && ag.id === 'copy_30'
       ? `<div class="leg"><span><i style="background:#ffd60a"></i>Cupsey buy</span><span><i style="background:#ff9f0a"></i>Cupsey sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#ff453a"></i>Stop −50%</span></div>`
       : ag && ag.id === 'copy'
@@ -497,7 +497,7 @@
       body = `<div class="pills"><span class="mp ${(cp.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(cp.realized_usd || 0)} realized</span>${cp.lag && cp.lag.median_s != null ? `<span class="mp">lag ${cp.lag.median_s}s</span>` : ''}</div>`;
     } else if (a.id === 'ardin' || a.id === 'ardin_30') {
       const ar = ((S.agentCharts || {}).agents || []).find(x => x.id === a.id) || {};
-      big = `${ar.trades || 0} paper trades`; sub = `${ar.label || (a.id === 'ardin_30' ? 'ARDIN COPY PAPER $30' : 'ARDIN COPY PAPER')} · ${usd(ar.equity ?? ar.start_stack)} · ${ar.open || 0} open`;
+      big = `${ar.trades || 0} paper trades`; sub = `${ar.label || (a.id === 'ardin_30' ? '5APPWE FOLLOW $200' : 'ARDIN COPY PAPER')} · ${usd(ar.equity ?? ar.start_stack)} · ${ar.open || 0} open`;
       body = `<div class="pills"><span class="mp">SIMULATED</span><span class="mp ${(ar.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ar.realized_usd || 0)} realized</span><span class="mp" style="color:var(--red)">stop −5%</span><span class="mp" style="color:var(--green)">arm +15% · lock +10%</span><span class="mp" style="color:var(--green)">close +25%</span></div>`;
     } else if (a.id === 'mayhem_trench') {
       const tr = st.mayhem_trench || c || {};
