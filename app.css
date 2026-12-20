@@ -203,3 +203,32 @@ a{color:inherit;text-decoration:none}
 .livebadge.off{color:#000;background:#ffb340}
 .livebadge:empty{display:none}
 .cc-feed{color:#30d158}
+
+/* t71u: Daily P&L */
+.dp-home{padding:14px 16px;cursor:pointer}
+.dp-day{margin-bottom:12px}
+.dp-head{display:flex;align-items:center;gap:10px;width:100%;padding:14px 16px;text-align:left;min-height:60px}
+.dp-head>div:first-child{flex:1}
+.dp-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dp-date{font-size:17px;font-weight:600}
+.dp-sub{font-size:13px;color:var(--t2);margin-top:2px}
+.dp-pnl{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.dp-chev{color:var(--t2);font-size:16px;width:14px;text-align:center}
+.dp-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:10px 16px 12px;border-top:.5px solid var(--sep)}
+.dp-home .dp-grid{padding:10px 0 0;margin-top:10px}
+.dp-grid>div{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:6px;font-size:13px}
+.dp-grid span{color:var(--t2);display:inline-flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden}
+.dp-grid span i{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.dp-grid b{font-variant-numeric:tabular-nums;font-weight:600}
+.dp-grid small{grid-column:1 / -1;color:var(--t3);font-size:11px}
+.dp-pills{display:flex;gap:6px;overflow-x:auto;padding:4px 16px 10px;border-top:.5px solid var(--sep);scrollbar-width:none}
+.dp-pill{flex:0 0 auto;min-height:36px;padding:0 12px;border-radius:999px;background:var(--c2);color:var(--t2);font-size:13px;font-weight:600}
+.dp-pill.on{background:var(--green);color:#000}
+.dp-list{border-top:.5px solid var(--sep)}
+.dp-trade .t{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dp-trade .chip{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 7px;border-radius:999px;background:var(--c2);font-size:11px;color:var(--t2);font-weight:500}
+.dp-trade .chip i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.dp-coin{color:var(--blue);font-weight:600}
+.dp-trade .s{white-space:normal}
+.dp-trade .r{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.dp-trade .r small{display:block;font-size:12px;font-weight:500;opacity:.85}

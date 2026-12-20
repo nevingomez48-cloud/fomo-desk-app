@@ -23,6 +23,7 @@
   const S = { tab: 'home', range: LS.getItem('range') || 'LIVE', head: null, state: null, chart: null, activity: null, agents: null, account: null,
     agentCharts: null, chartAgent: LS.getItem('chartAgent') || 'copy', chartMint: LS.getItem('chartMint') || '', ccIv: LS.getItem('ccIv') || 'auto', ccMode: LS.getItem('ccMode') || 'mcap',
     live: { status: 'off', at: 0, lat: [], px: null }, liveEv: [],
+    daily: null, dailyOpen: {}, dailyFilter: {},
     lastOk: null, err: null, retryAt: 0, coin: null, actPage: 1, installEvt: null, q: '' };
 
   // ---------- secret link: #d=DATA_PATH&t=APP_TOKEN (fragment never reaches the server)
@@ -101,6 +102,7 @@
       S.head = head;
       if (changed) {
         const [st, ch, ac, ag, acc, acs] = await Promise.all(['state', 'chart', 'activity', 'agents', 'account', 'agent_charts'].map(l => get(l).catch(e => l === 'agent_charts' ? { agents: [] } : Promise.reject(e))));
+        const dp = await get('daily_pnl').catch(() => null); if (dp) S.daily = dp;
         Object.assign(S, { state: st, chart: ch, activity: ac, agents: ag, account: acc, agentCharts: acs });
         if (S.coin && S.coin.mint) await openCoin(S.coin.mint, S.coin.mode, true);
         replayLive();
@@ -110,6 +112,62 @@
       S.err = null; S.lastOk = Date.now();
     } catch (e) { S.err = String(e); if (!S.state) render(); }
     S.retryAt = Date.now() + POLL_MS; errRow();
+  }
+
+  // ---------- t71u: Daily P&L + completed trades per Arizona day
+  const AZ_TZ = 'America/Phoenix';
+  const DAILY_AGENTS = [
+    { id: 'copy', short: 'Cupsey $200' }, { id: 'copy_30', short: 'Cupsey $30' },
+    { id: 'ardin', short: 'Ardin $200' }, { id: 'ardin_30', short: 'Ardin $30' }];
+  const azToday = () => new Date().toLocaleDateString('en-CA', { timeZone: AZ_TZ });
+  const azTime = s => s ? new Date(s).toLocaleTimeString('en-US', { timeZone: AZ_TZ, hour: 'numeric', minute: '2-digit' }) : '';
+  const dayLabel = d => { const x = new Date(d + 'T12:00:00Z'); return x.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }); };
+  const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
+  function dailyDays() {
+    const D = S.daily; const days = D && Array.isArray(D.days) ? D.days.slice() : [];
+    const t = azToday();
+    if (!days.some(d => d.date === t)) {
+      const by = {}; DAILY_AGENTS.forEach(a => by[a.id] = { pnl: 0, trades: 0, wins: 0, losses: 0 });
+      days.push({ date: t, total_pnl: 0, trades_count: 0, wins: 0, losses: 0, by_agent: by, trades: [] });
+    }
+    return days.sort((a, b) => b.date.localeCompare(a.date));
+  }
+  function dailyHomeCard() {
+    const d = dailyDays()[0];
+    return `<div class="sec"><h2>Daily P&amp;L</h2><button data-go="daily">See all days</button></div>
+      <div class="card dp-home" data-go="daily"><div class="dp-top"><div><div class="dp-date">Today · ${esc(dayLabel(d.date))}</div>
+        <div class="dp-sub">${d.trades_count} trade${d.trades_count === 1 ? '' : 's'} · ${d.wins}W / ${d.losses}L</div></div>
+        <div class="dp-pnl ${cls(d.total_pnl)}">${sUsd(d.total_pnl || 0)}</div></div>
+        <div class="dp-grid">${DAILY_AGENTS.map(a => { const b = (d.by_agent || {})[a.id] || {}; return `<div><span><i style="background:${(AGENT_BY[a.id] || {}).color || '#888'}"></i>${esc(a.short)}</span><b class="${cls(b.pnl || 0)}">${sUsd(b.pnl || 0)}</b></div>`; }).join('')}</div></div>`;
+  }
+  function dailyTradeRow(t) {
+    const col = (AGENT_BY[t.agent] || {}).color || '#888';
+    const nm = t.fomo_url ? `<a class="dp-coin" href="${esc(t.fomo_url)}" target="_blank" rel="noopener noreferrer">${esc(t.name)}</a>` : `<span class="dp-coin">${esc(t.name)}</span>`;
+    return `<li class="row dp-trade"><div class="m"><div class="t">${nm} <span class="chip"><i style="background:${col}"></i>${esc(t.agent_short || t.agent_label)}</span></div>
+      <div class="s">${esc(azTime(t.closed_at))} AZ · ${usd(t.size_usd)} in${t.opened_at ? ' · bought ' + esc(azTime(t.opened_at)) : ''}${t.exit_reason ? ' · ' + esc(t.exit_reason) : ''}</div></div>
+      <div class="r ${cls(t.pnl)}">${sUsd(t.pnl)}<small>${t.pnl_pct == null ? '' : pct(t.pnl_pct)}</small></div></li>`;
+  }
+  function dailyTab() {
+    const days = dailyDays(); const today = azToday();
+    const D = S.daily;
+    const body = days.map((d, i) => {
+      const open = S.dailyOpen[d.date] !== undefined ? S.dailyOpen[d.date] : (i === 0);
+      const f = S.dailyFilter[d.date] || 'all';
+      const list = (d.trades || []).filter(t => f === 'all' || t.agent === f);
+      const pills = [{ id: 'all', short: 'All' }].concat(DAILY_AGENTS).map(a => `<button class="dp-pill ${f === a.id ? 'on' : ''}" data-dp-filter="${esc(d.date)}|${a.id}">${esc(a.short)}</button>`).join('');
+      return `<div class="card dp-day ${open ? 'open' : ''}">
+        <button class="dp-head" data-dp-day="${esc(d.date)}" aria-expanded="${open}">
+          <div><div class="dp-date">${d.date === today ? 'Today · ' : ''}${esc(dayLabel(d.date))}</div>
+          <div class="dp-sub">${d.trades_count} trade${d.trades_count === 1 ? '' : 's'} · ${d.wins}W / ${d.losses}L</div></div>
+          <div class="dp-pnl ${cls(d.total_pnl)}">${sUsd(d.total_pnl || 0)}</div><span class="dp-chev">${open ? '▾' : '▸'}</span></button>
+        <div class="dp-grid">${DAILY_AGENTS.map(a => { const b = (d.by_agent || {})[a.id] || {}; return `<div><span><i style="background:${(AGENT_BY[a.id] || {}).color || '#888'}"></i>${esc(a.short)}</span><b class="${cls(b.pnl || 0)}">${sUsd(b.pnl || 0)}</b><small>${b.trades || 0} · ${b.wins || 0}W/${b.losses || 0}L</small></div>`; }).join('')}</div>
+        ${open ? `<div class="dp-pills">${pills}</div><ul class="rows dp-list">${list.length ? list.map(dailyTradeRow).join('') : `<li class="emptyrow">${d.trades_count ? 'No completed trades for this trader' : (d.date === today ? 'No completed trades yet today' : 'No completed trades this day')}</li>`}</ul>` : ''}
+      </div>`;
+    }).join('');
+    const all = days.reduce((a, d) => a + (d.total_pnl || 0), 0);
+    return `<div class="sec"><h2>Daily P&amp;L</h2><span class="note" style="padding:0">Arizona dates</span></div>
+      <p class="note" style="padding-top:0">${D && D.reset_at_az ? 'P&amp;L restarted ' + esc(D.reset_at_az) + ' AZ · ' : ''}All days ${sUsd(Math.round(all * 100) / 100)} · paper only. Tap a day for its completed trades.</p>
+      ${body}`;
   }
 
   // ---------- navbar
@@ -362,6 +420,7 @@
       return navbar() + `<div class="balwrap"><div class="balrow"><div class="bal" id="bal">Follow traders</div><span class="pill paper">PAPER</span></div>
         <div class="chg">Cupsey Follow and Ardin Follow · $200 and $30 stacks</div></div>
         ${agentChartsSection()}
+        ${dailyHomeCard()}
         <div class="sec"><h2>Agents · ${AGENTS().filter(a => alive(a.id)).length} running</h2></div>
         <div class="car">${AGENTS().map(agentCard).join('')}</div>
         <div class="sec"><h2>Activity</h2><button data-go="activity">See all</button></div>
@@ -586,7 +645,7 @@
   function render(animate) {
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
     if (!DP) { view.innerHTML = `<div class="gate"><h1>Grok Bot Desk</h1><p>Open your private link once on this phone. It looks like this app's address with <b>#d=</b> at the end. Ask Grok Bot for it.</p></div>`; return; }
-    view.innerHTML = S.tab === 'home' ? home() : S.tab === 'agents' ? agentsTab() : S.tab === 'activity' ? activityTab() : S.tab === 'charts' ? chartsTab() : accountTab();
+    view.innerHTML = S.tab === 'home' ? home() : S.tab === 'agents' ? agentsTab() : S.tab === 'activity' ? activityTab() : S.tab === 'charts' ? chartsTab() : S.tab === 'daily' ? dailyTab() : accountTab();
     if (S.tab === 'home') { drawHome(animate); document.querySelectorAll('canvas[data-ring]').forEach(cv => DeskChart.ring(cv, cv.dataset.ring === '' ? null : +cv.dataset.ring, S.account && S.account.settings.analyst.min_score)); }
     if (S.tab === 'home' || S.tab === 'charts') drawAgentCharts(); else leaveCharts();
     updateBadge();
@@ -601,6 +660,10 @@
     const ivb = e.target.closest('[data-cc-iv]'), mdb = e.target.closest('[data-cc-mode]');
     if (ivb) { S.ccIv = ivb.dataset.ccIv; LS.setItem('ccIv', S.ccIv); render(false); return; }
     if (mdb) { S.ccMode = mdb.dataset.ccMode; LS.setItem('ccMode', S.ccMode); render(false); return; }
+    const dpd = e.target.closest('[data-dp-day]');
+    if (dpd) { const k = dpd.dataset.dpDay; const days = dailyDays(); const cur = S.dailyOpen[k] !== undefined ? S.dailyOpen[k] : (days.length && days[0].date === k); S.dailyOpen[k] = !cur; render(false); return; }
+    const dpf = e.target.closest('[data-dp-filter]');
+    if (dpf) { const [k, a] = dpf.dataset.dpFilter.split('|'); S.dailyFilter[k] = a; S.dailyOpen[k] = true; render(false); return; }
     const chip = e.target.closest('[data-ach-mint]');
     if (chip) { e.preventDefault(); S.chartMint = chip.dataset.achMint; LS.setItem('chartMint', S.chartMint); render(false); return; }
     if (e.target.closest('a[href^="http"]')) return;  // Live chart / socials / FOMO links open normally
