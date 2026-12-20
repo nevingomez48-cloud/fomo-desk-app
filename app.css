@@ -232,3 +232,11 @@ a{color:inherit;text-decoration:none}
 .dp-trade .s{white-space:normal}
 .dp-trade .r{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .dp-trade .r small{display:block;font-size:12px;font-weight:500;opacity:.85}
+
+/* t82u: End trade button */
+.endbtn{flex:0 0 auto;margin-left:10px;min-height:40px;min-width:92px;padding:8px 14px;border-radius:12px;border:1px solid rgba(255,69,58,.55);background:rgba(255,69,58,.14);color:#ff6961;font-weight:600;font-size:14px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.endbtn.armed{background:#ff453a;border-color:#ff453a;color:#fff}
+.endbtn[disabled]{opacity:.6}
+.endbtn.done{display:inline-flex;align-items:center;justify-content:center;border-color:rgba(142,142,147,.4);background:transparent;color:#8e8e93}
+.endrow{display:flex;justify-content:flex-end;padding:4px var(--g) 8px}
+.endrow .endbtn{min-width:140px}

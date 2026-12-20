@@ -14,7 +14,8 @@
     { id: 'copy', name: 'Cupsey Follow', color: '#00c7be' },
     { id: 'copy_30', name: 'Cupsey Mirror $200', color: '#5eead4' },
     { id: 'ardin', name: 'Ardin Follow', color: '#a3e635' },
-    { id: 'ardin_30', name: '5appwE Follow $200', color: '#bef264' }];
+    { id: 'ardin_30', name: 'TRrrrrr998 $200', color: '#bef264' },
+    { id: 'bobdotjpg', name: 'bobdotjpg $200', color: '#ff6bd6' }];
   const ALL_AGENTS = DESK_AGENTS.concat(FOLLOW_AGENTS);
   const AGENT_BY = Object.fromEntries(ALL_AGENTS.map(a => [a.id, a]));
   const followOnly = () => !!(S.state && S.state.follow_only);
@@ -118,7 +119,8 @@
   const AZ_TZ = 'America/Phoenix';
   const DAILY_AGENTS = [
     { id: 'copy', short: 'Cupsey $200' }, { id: 'copy_30', short: 'Cupsey Mirror' },
-    { id: 'ardin', short: 'Ardin $200' }, { id: 'ardin_30', short: '5appwE $200' }];
+    { id: 'ardin', short: 'Ardin $200' }, { id: 'ardin_30', short: 'TRrrrrr998' },
+    { id: 'bobdotjpg', short: 'bobdotjpg' }];
   const azToday = () => new Date().toLocaleDateString('en-CA', { timeZone: AZ_TZ });
   const azTime = s => s ? new Date(s).toLocaleTimeString('en-US', { timeZone: AZ_TZ, hour: 'numeric', minute: '2-digit' }) : '';
   const dayLabel = d => { const x = new Date(d + 'T12:00:00Z'); return x.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }); };
@@ -379,11 +381,11 @@
         <div><b>Cash</b><span>${usd(ag.cash)}</span></div>
         <div><b>Realized P&amp;L</b><span class="${(ag.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.realized_usd || 0)}</span></div>
         <div><b>Open</b><span>${ag.open || 0} · ${ag.trades || 0} trades</span></div>
-        ${ag.id === 'mayhem' ? `<div><b>Creator rewards</b><span>${usd(ag.creator_rewards_usd || 0, 2)}</span></div><div><b>P&amp;L incl. rewards</b><span class="${((ag.pnl_incl_rewards_usd != null ? ag.pnl_incl_rewards_usd : (ag.realized_usd || 0) + (ag.creator_rewards_usd || 0)) >= 0) ? 'up' : 'dn'}">${sUsd(ag.pnl_incl_rewards_usd != null ? ag.pnl_incl_rewards_usd : (ag.realized_usd || 0) + (ag.creator_rewards_usd || 0))}</span></div>` : (ag.id === 'copy' || ag.id === 'copy_30' || ag.id === 'ardin' || ag.id === 'ardin_30') ? `<div><b>Detection lag</b><span>${esc(lag)}</span></div><div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div>` : `<div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div><div><b>Mode</b><span>${esc(ag.label || 'PAPER')}</span></div>`}
+        ${ag.id === 'mayhem' ? `<div><b>Creator rewards</b><span>${usd(ag.creator_rewards_usd || 0, 2)}</span></div><div><b>P&amp;L incl. rewards</b><span class="${((ag.pnl_incl_rewards_usd != null ? ag.pnl_incl_rewards_usd : (ag.realized_usd || 0) + (ag.creator_rewards_usd || 0)) >= 0) ? 'up' : 'dn'}">${sUsd(ag.pnl_incl_rewards_usd != null ? ag.pnl_incl_rewards_usd : (ag.realized_usd || 0) + (ag.creator_rewards_usd || 0))}</span></div>` : (ag.id === 'copy' || ag.id === 'copy_30' || ag.id === 'ardin' || ag.id === 'ardin_30' || ag.id === 'bobdotjpg') ? `<div><b>Detection lag</b><span>${esc(lag)}</span></div><div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div>` : `<div><b>Unrealized</b><span class="${(ag.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.unrealized_usd || 0)}</span></div><div><b>Mode</b><span>${esc(ag.label || 'PAPER')}</span></div>`}
       </div>` : '';
     const links = coin ? `<div class="chartrow" style="padding:0 var(--g) 8px;display:flex;gap:8px">${chartBtn(coin.chart_url)}<a class="chartbtn" href="${href(coin.coin_url)}" target="_blank" rel="noopener noreferrer">Open on FOMO</a></div>` : '';
-    const legend = ag && (ag.id === 'ardin' || ag.id === 'ardin_30')
-      ? `<div class="leg"><span><i style="background:${esc(ag.color || '#a3e635')}"></i>${ag.id === 'ardin_30' ? '5appwE' : 'Ardin'} buy</span><span><i style="background:#ff8a65"></i>${ag.id === 'ardin_30' ? '5appwE' : 'Ardin'} sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#30d158"></i>+25% close</span><span><i style="background:#ffd60a"></i>+10% stop</span><span><i style="background:#ff453a"></i>Stop −5%</span></div>`
+    const legend = ag && (ag.id === 'ardin' || ag.id === 'ardin_30' || ag.id === 'bobdotjpg')
+      ? `<div class="leg"><span><i style="background:${esc(ag.color || '#a3e635')}"></i>${ag.id === 'ardin_30' ? 'TRrrrrr998' : ag.id === 'bobdotjpg' ? 'bobdotjpg' : 'Ardin'} buy</span><span><i style="background:#ff8a65"></i>${ag.id === 'ardin_30' ? 'TRrrrrr998' : ag.id === 'bobdotjpg' ? 'bobdotjpg' : 'Ardin'} sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#30d158"></i>+25% close</span><span><i style="background:#ffd60a"></i>+10% stop</span><span><i style="background:#ff453a"></i>Stop −5%</span></div>`
       : ag && ag.id === 'copy_30'
       ? `<div class="leg"><span><i style="background:#ffd60a"></i>Cupsey buy</span><span><i style="background:#ff9f0a"></i>Cupsey sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#ff453a"></i>Stop −50%</span></div>`
       : ag && ag.id === 'copy'
@@ -397,6 +399,7 @@
         <div class="chart"><canvas id="ach-eq" style="height:180px"></canvas></div>
         <p class="note" style="padding-top:0">${ag ? esc(ag.name) + ' · $' + (ag.start_stack || 200) + ' stack' : ''}</p>
         ${coinChartBlock(coin, col)}
+        ${coin && coin.open && ag ? `<div class="endrow">${endBtn(ag.id, coin.pos_id, coin.symbol || coin.name)}</div>` : ''}
         ${legend}${links}
       </div>`;
   }
@@ -413,6 +416,70 @@
   function chartsTab() {
     return navbar() + agentChartsSection();
   }
+
+  // ---------- t82u: End trade button (manual paper close, two-tap confirm) ----------
+  // The desk is an HTTPS GitHub Pages app, so the button POSTs over HTTPS to the DigitalOcean server
+  // (Caddy + Let's Encrypt on 137-184-126-32.sslip.io -> live_server on 127.0.0.1). Auth: the derived live bearer
+  // SHA-256("fomo-live-bearer-v1:" + DATA_PATH + ":" + APP_TOKEN); neither secret is sent or put in a URL.
+  const CONTROL_URL = 'https://137-184-126-32.sslip.io';
+  const FOLLOW_IDS = FOLLOW_AGENTS.map(a => a.id);
+  S.endArm = {}; S.endBusy = {}; S.endDone = {}; S.endMsg = null;
+  const endKey = (a, p) => a + ':' + p;
+  function endBtn(agent, posId, coin) {
+    if (!agent || posId == null || !FOLLOW_IDS.includes(agent)) return '';
+    const k = endKey(agent, posId);
+    if (S.endDone[k]) return '<span class="endbtn done">Ended</span>';
+    const busy = !!S.endBusy[k], armed = S.endArm[k] && S.endArm[k] > Date.now();
+    return '<button type="button" class="endbtn' + (armed ? ' armed' : '') + '" data-end-agent="' + esc(agent) + '" data-end-pos="' + esc(posId) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Ending…' : armed ? 'Confirm end?' : 'End trade') + '</button>';
+  }
+  async function endBearer() {
+    const tok = LS.getItem('app_token'); if (!DP || !tok) throw new Error('desk link missing on this phone');
+    return hex(await sha('fomo-live-bearer-v1:' + DP + ':' + tok));
+  }
+  async function sendEndTrade(agent, posId) {
+    const k = endKey(agent, posId);
+    S.endBusy[k] = true; delete S.endArm[k]; render(false);
+    try {
+      const r = await fetch(CONTROL_URL + '/api/end-trade', { method: 'POST', mode: 'cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+        headers: { 'Authorization': 'Bearer ' + await endBearer(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trader_id: agent, position_id: Number(posId) }) });
+      let j = {}; try { j = await r.json(); } catch (_) {}
+      if (r.status === 401) throw new Error('not authorized (reopen your desk link)');
+      if (j.ok || (r.status === 409 && j.already_closed)) {
+        S.endDone[k] = true;
+        const pnl = j.pnl != null ? ' · P&L ' + sUsd(j.pnl) : '';
+        S.endMsg = (j.queued ? 'End trade sent, closing…' : (j.already_closed ? 'Already closed' : 'Trade ended') + pnl);
+      } else throw new Error(j.error || ('HTTP ' + r.status));
+    } catch (e) {
+      S.endMsg = 'Could not end trade: ' + (e && e.message ? e.message : e);
+    }
+    delete S.endBusy[k];
+    toast(S.endMsg);
+    render(false);
+    setTimeout(() => refresh(true), 2500);
+    setTimeout(() => refresh(true), 8000);
+  }
+  function onEndTap(btn) {
+    const agent = btn.dataset.endAgent, posId = btn.dataset.endPos, k = endKey(agent, posId);
+    if (S.endBusy[k] || S.endDone[k]) return;
+    if (S.endArm[k] && S.endArm[k] > Date.now()) { sendEndTrade(agent, posId); return; }
+    S.endArm[k] = Date.now() + 5000;
+    render(false);
+    setTimeout(() => { if (S.endArm[k] && S.endArm[k] <= Date.now()) { delete S.endArm[k]; render(false); } }, 5100);
+  }
+  function openPositionsFor(agentId) {
+    const ag = (((S.agentCharts || {}).agents) || []).find(a => a.id === agentId);
+    return ((ag && ag.coins) || []).filter(c => c.open && c.pos_id != null);
+  }
+  function openTradesSection() {
+    const rows = [];
+    FOLLOW_AGENTS.forEach(a => openPositionsFor(a.id).forEach(c => rows.push({ a, c })));
+    if (!rows.length) return '';
+    return '<div class="sec"><h2>Open trades</h2><span class="note" style="padding:0">tap End trade twice to close</span></div><ul class="rows card">' +
+      rows.map(({ a, c }) => '<li class="row" data-coin="' + esc(c.mint) + '"><div class="ic" style="background:' + esc(a.color) + '">' + esc((c.symbol || c.name || '?')[0]) + '</div><div class="m"><div class="t">' + esc(c.symbol || c.name) + '</div><div class="s">' + esc(a.name) + (c.size_usd ? ' · ' + usd(c.size_usd) + ' in' : '') + (c.opened_at ? ' · ' + tm(c.opened_at) : '') + '</div></div>' +
+        (c.pnl_usd != null ? '<div class="r ' + (c.pnl_usd >= 0 ? 'up' : 'dn') + '">' + sUsd(c.pnl_usd) + '</div>' : '') + endBtn(a.id, c.pos_id, c) + '</li>').join('') + '</ul>';
+  }
+
   function home() {
     const st = S.state;
     if (!st) return navbar() + `<div class="balwrap">${sk(70, '70%', '8px 0')}${sk(20, '40%', '0 0 12px')}</div>${sk(220, 'auto', '0 0 12px')}${sk(120)}${sk(300)}`;
@@ -420,7 +487,7 @@
       const rows = (S.activity ? S.activity.rows : []).slice(0, 8);
       const opens = st.open_positions || [];
       return navbar() + `<div class="balwrap"><div class="balrow"><div class="bal" id="bal">Follow traders</div><span class="pill paper">PAPER</span></div>
-        <div class="chg">Cupsey Follow, Cupsey Mirror $200 and Ardin Follow</div></div>
+        <div class="chg">Cupsey Follow, Cupsey Mirror $200, Ardin Follow, TRrrrrr998 and bobdotjpg</div></div>
         ${agentChartsSection()}
         ${dailyHomeCard()}
         <div class="sec"><h2>Agents · ${AGENTS().filter(a => alive(a.id)).length} running</h2></div>
@@ -428,7 +495,7 @@
         <div class="sec"><h2>Activity</h2><button data-go="activity">See all</button></div>
         ${activityLegend()}
         <ul class="rows card actbox">${rows.length ? rows.map(actRow).join('') : '<li class="emptyrow">Nothing yet tonight</li>'}</ul>
-        ${opens.length ? `<div class="sec"><h2>Open positions</h2></div><ul class="rows card">${opens.map(p => `<li class="row" data-coin="${esc(p.mint)}"><div class="m"><div class="t">${esc(p.coin)}</div><div class="s">${usd(p.size_usd)} in${p.policy ? ' · ' + esc(p.policy) : ''}</div></div><div class="r ${(p.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(p.unrealized_usd)}</div></li>`).join('')}</ul>` : ''}
+        ${opens.length ? `<div class="sec"><h2>Open positions</h2></div><ul class="rows card">${opens.map(p => `<li class="row" data-coin="${esc(p.mint)}"><div class="m"><div class="t">${esc(p.coin)}</div><div class="s">${usd(p.size_usd)} in${p.policy ? ' · ' + esc(p.policy) : ''}</div></div><div class="r ${(p.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(p.unrealized_usd)}</div>${endBtn(p.agent, p.pos_id, p.coin)}</li>`).join('')}</ul>` : ''}
         <p class="note">Updated ${tm(st.generated_at)} · refreshes about every ${Math.round((st.publish_every_s || 120) / 60)} min</p>`;
     }
     const paper = st.mode === 'PAPER';
@@ -495,9 +562,9 @@
       const defLabel = a.id === 'copy_30' ? 'CUPSEY MIRROR $200' : 'CHALLENGE PAPER v2';
       big = `${cp.trades || 0} paper trades`; sub = `${cp.label || defLabel} · ${usd(cp.equity ?? cp.start_stack)} · ${cp.open || 0} open`;
       body = `<div class="pills"><span class="mp ${(cp.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(cp.realized_usd || 0)} realized</span>${cp.lag && cp.lag.median_s != null ? `<span class="mp">lag ${cp.lag.median_s}s</span>` : ''}</div>`;
-    } else if (a.id === 'ardin' || a.id === 'ardin_30') {
+    } else if (a.id === 'ardin' || a.id === 'ardin_30' || a.id === 'bobdotjpg') {
       const ar = ((S.agentCharts || {}).agents || []).find(x => x.id === a.id) || {};
-      big = `${ar.trades || 0} paper trades`; sub = `${ar.label || (a.id === 'ardin_30' ? '5APPWE FOLLOW $200' : 'ARDIN COPY PAPER')} · ${usd(ar.equity ?? ar.start_stack)} · ${ar.open || 0} open`;
+      big = `${ar.trades || 0} paper trades`; sub = `${ar.label || (a.id === 'ardin_30' ? 'TRRRRRR998 $200' : a.id === 'bobdotjpg' ? 'BOBDOTJPG $200' : 'ARDIN COPY PAPER')} · ${usd(ar.equity ?? ar.start_stack)} · ${ar.open || 0} open`;
       body = `<div class="pills"><span class="mp">SIMULATED</span><span class="mp ${(ar.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ar.realized_usd || 0)} realized</span><span class="mp" style="color:var(--red)">stop −5%</span><span class="mp" style="color:var(--green)">arm +15% · lock +10%</span><span class="mp" style="color:var(--green)">close +25%</span></div>`;
     } else if (a.id === 'mayhem_trench') {
       const tr = st.mayhem_trench || c || {};
@@ -518,8 +585,8 @@
     const ag = AGENT_BY[r.agent] || AGENT_BY[{ bought: 'executor', sold: 'risk', stopped: 'risk', rejected: 'auditor' }[r.kind]] || { color: '#636366', name: r.agent || '', ring: false };
     const col = ag.color;
     const sub = fixIso(r.subtitle);
-    const dn = (r.kind === 'stopped') || ((r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold' || r.kind === 'ardin_sold' || r.kind === 'copy_30_sold' || r.kind === 'ardin_30_sold') && String(r.value).startsWith('-'));
-    const up = r.kind === 'sold' || ((r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold' || r.kind === 'ardin_sold' || r.kind === 'copy_30_sold' || r.kind === 'ardin_30_sold') && !String(r.value).startsWith('-'));
+    const dn = (r.kind === 'stopped') || ((r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold' || r.kind === 'ardin_sold' || r.kind === 'copy_30_sold' || r.kind === 'ardin_30_sold' || r.kind === 'bobdotjpg_sold') && String(r.value).startsWith('-'));
+    const up = r.kind === 'sold' || ((r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold' || r.kind === 'ardin_sold' || r.kind === 'copy_30_sold' || r.kind === 'ardin_30_sold' || r.kind === 'bobdotjpg_sold') && !String(r.value).startsWith('-'));
     return `<li class="row" data-coin="${esc(r.mint || '')}" data-mode="${r.kind === 'rejected' && r.agent !== 'scanner' ? 'audit' : 'coin'}"><div class="ic${ag.ring ? ' chip-ring' : ''}" style="background:${col}" title="${esc(ag.name || r.agent || '')}">${esc((r.coin || ag.name || '?')[0])}</div>
       <div class="m"><div class="t">${esc(r.title)}</div><div class="s">${agentChip(r.agent || ag.id)} ${esc(sub)}${r.kind === 'bought' ? '' : ' · ' + tm(r.ts)}</div></div><div class="r ${up ? 'up' : dn ? 'dn' : ''}" style="${r.kind === 'rejected' ? 'color:var(--t2)' : ''}">${esc(r.kind === 'rejected' ? (r.agent === 'scanner' ? (r.value || 'Dropped') : 'Skipped') : r.value)}${r.mint ? chartBtn(r.chart_url, 'rchart') : ''}</div></li>`;
   }
@@ -666,6 +733,8 @@
     if (dpd) { const k = dpd.dataset.dpDay; const days = dailyDays(); const cur = S.dailyOpen[k] !== undefined ? S.dailyOpen[k] : (days.length && days[0].date === k); S.dailyOpen[k] = !cur; render(false); return; }
     const dpf = e.target.closest('[data-dp-filter]');
     if (dpf) { const [k, a] = dpf.dataset.dpFilter.split('|'); S.dailyFilter[k] = a; S.dailyOpen[k] = true; render(false); return; }
+    const eb = e.target.closest('[data-end-agent]');
+    if (eb) { e.preventDefault(); e.stopPropagation(); onEndTap(eb); return; }
     const chip = e.target.closest('[data-ach-mint]');
     if (chip) { e.preventDefault(); S.chartMint = chip.dataset.achMint; LS.setItem('chartMint', S.chartMint); render(false); return; }
     if (e.target.closest('a[href^="http"]')) return;  // Live chart / socials / FOMO links open normally
