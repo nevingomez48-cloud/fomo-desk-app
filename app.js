@@ -367,6 +367,36 @@
     if (!coins.length) return null;
     return coins.find(c => c.mint === S.chartMint) || coins.find(c => c.open) || coins[0];
   }
+  // ---------- t85u/t86u: per-trade buy-in, MC at buy, made/lost when sold, MC at sell (Agent Charts box)
+  const mcFmt = v => v == null || !(v > 0) ? '—' : v >= 1e9 ? '$' + (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? '$' + (v / 1e6).toFixed(v < 1e7 ? 1 : 0) + 'M' : v >= 1e3 ? '$' + (v / 1e3).toFixed(v < 1e4 ? 1 : 0) + 'K' : '$' + v.toFixed(0);
+  function agentTrades(ag) {
+    if (!ag) return [];
+    if (Array.isArray(ag.trades)) return ag.trades;
+    return (ag.coins || []).map(c => ({ pos_id: c.pos_id, mint: c.mint, name: c.name, symbol: c.symbol, open: c.open, opened_at: c.opened_at,
+      closed_at: c.closed_at, exit_reason: c.exit_reason, buy_in_usd: c.buy_in_usd != null ? c.buy_in_usd : c.size_usd, pnl_usd: c.pnl_usd,
+      entry_mcap: c.entry_mcap, exit_mcap: c.exit_mcap, now_mcap: c.now_mcap }));
+  }
+  function agentTradesList(ag, coin) {
+    const rows = agentTrades(ag);
+    const head = '<div class="sec atl-sec"><h2>' + (ag ? esc(ag.name) + ' trades' : 'Trades') + '</h2><span class="note" style="padding:0">' + rows.length + ' trade' + (rows.length === 1 ? '' : 's') + ' · newest first</span></div>';
+    if (!rows.length) return head + '<div class="card emptyrow">No trades yet for this trader</div>';
+    const body = rows.map(t => {
+      const sel = coin && t.mint === coin.mint && (t.pos_id == null || coin.pos_id == null || t.pos_id === coin.pos_id);
+      const buy = t.buy_in_usd != null ? t.buy_in_usd : t.size_usd;
+      const made = t.open ? '<span class="openpill">Open</span>' : t.pnl_usd != null ? '<span class="' + (t.pnl_usd >= 0 ? 'up' : 'dn') + '">' + (t.pnl_usd < 0 ? '−' : '+') + '$' + Math.abs(t.pnl_usd).toFixed(2) + '</span>' : '—';
+      const sellMc = t.open ? (t.now_mcap != null ? '<span class="atl-now">now ' + mcFmt(t.now_mcap) + '</span>' : '—') : mcFmt(t.exit_mcap);
+      const when = t.open ? 'bought ' + tm(t.opened_at) : tm(t.closed_at);
+      return '<li class="atl-row' + (sel ? ' sel' : '') + '"><button type="button" class="atl-btn" data-ach-mint="' + esc(t.mint) + '">' +
+        '<div class="atl-top"><span class="atl-name">' + esc(t.symbol || t.name || (t.mint || '').slice(0, 6)) + '</span><span class="atl-when">' + esc(when) + (!t.open && t.exit_reason ? ' · ' + esc(t.exit_reason) : t.open ? ' · open' : '') + '</span></div>' +
+        '<div class="atl-grid">' +
+          '<div><b>Buy-in</b><span>' + (buy != null ? usd(buy) : '—') + '</span></div>' +
+          '<div><b>MC at buy</b><span>' + mcFmt(t.entry_mcap) + '</span></div>' +
+          '<div><b>' + (t.open ? 'Result' : 'Made/Lost') + '</b><span>' + made + '</span></div>' +
+          '<div><b>MC at sell</b><span>' + sellMc + '</span></div>' +
+        '</div></button></li>';
+    }).join('');
+    return head + '<ul class="card atl">' + body + '</ul><p class="note">Market cap = trade price × the token\'s on-chain supply. Tap a trade to show its chart.</p>';
+  }
   function agentChartsSection() {
     const list = (S.agentCharts && S.agentCharts.agents) || [];
     const ag = chartsAgent();
@@ -398,7 +428,8 @@
         ${coinChartBlock(coin, col)}
         ${coin && coin.open && ag ? `<div class="endrow">${endBtn(ag.id, coin.pos_id, coin.symbol || coin.name)}</div>` : ''}
         ${legend}${links}
-      </div>`;
+      </div>
+      ${agentTradesList(ag, coin)}`;
   }
   function drawAgentCharts() {
     const ag = chartsAgent(); if (!ag) return;
