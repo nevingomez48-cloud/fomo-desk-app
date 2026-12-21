@@ -257,3 +257,6 @@ a{color:inherit;text-decoration:none}
 .atl .openpill{color:var(--orange)}
 .atl-now{font-size:12px!important;color:var(--t2);font-weight:500!important}
 @media (max-width:350px){.atl-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}}
+
+/* t87u: Wins / Losses in the Agent Charts stats */
+.ach .stats span.wl{white-space:nowrap}

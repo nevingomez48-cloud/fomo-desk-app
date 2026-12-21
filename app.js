@@ -405,8 +405,16 @@
     const opts = list.map(a => `<option value="${esc(a.id)}" ${a.id === (ag && ag.id) ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
     const chips = ((ag && ag.coins) || []).map(c => `<button type="button" data-ach-mint="${esc(c.mint)}" class="${coin && coin.mint === c.mint ? 'on' : ''}" style="${coin && coin.mint === c.mint ? 'background:' + col : ''}">${esc(c.symbol || c.name)}${c.open ? ' · open' : (c.pnl_usd != null ? ' · ' + sUsd(c.pnl_usd) : '')}</button>`).join('');
     const lag = ag && ag.lag && ag.lag.median_s != null ? `${ag.lag.median_s}s median` : 'n/a';
+    // t87u: Wins / Losses beside Equity, for the selected trader (published counts; falls back to its trade list)
+    const wl = (() => {
+      if (!ag) return { w: 0, l: 0, f: 0 };
+      if (ag.wins != null && ag.losses != null) return { w: ag.wins, l: ag.losses, f: ag.flat || 0 };
+      const cl = (ag.trade_list || ag.coins || []).filter(t => !t.open && t.pnl_usd != null);
+      return { w: cl.filter(t => t.pnl_usd > 0).length, l: cl.filter(t => t.pnl_usd < 0).length, f: cl.filter(t => t.pnl_usd === 0).length };
+    })();
     const stats = ag ? `<div class="stats card" style="display:grid;grid-template-columns:1fr 1fr;margin:0 var(--g) 8px;padding:0">
         <div><b>Equity</b><span class="${(ag.equity - (ag.start_stack || 200)) >= 0 ? 'up' : 'dn'}">${usd(ag.equity)}</span></div>
+        <div><b>Wins / Losses</b><span class="wl"><span class="up">${wl.w}W</span> <span style="color:var(--t3)">/</span> <span class="dn">${wl.l}L</span>${wl.f ? ` <small style="color:var(--t2);font-weight:500">· ${wl.f} flat</small>` : ''}</span></div>
         <div><b>Cash</b><span>${usd(ag.cash)}</span></div>
         <div><b>Realized P&amp;L</b><span class="${(ag.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(ag.realized_usd || 0)}</span></div>
         <div><b>Open</b><span>${ag.open || 0} · ${ag.trades || 0} trades</span></div>
