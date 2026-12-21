@@ -371,7 +371,7 @@
   const mcFmt = v => v == null || !(v > 0) ? '—' : v >= 1e9 ? '$' + (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? '$' + (v / 1e6).toFixed(v < 1e7 ? 1 : 0) + 'M' : v >= 1e3 ? '$' + (v / 1e3).toFixed(v < 1e4 ? 1 : 0) + 'K' : '$' + v.toFixed(0);
   function agentTrades(ag) {
     if (!ag) return [];
-    if (Array.isArray(ag.trades)) return ag.trades;
+    if (Array.isArray(ag.trade_list)) return ag.trade_list;
     return (ag.coins || []).map(c => ({ pos_id: c.pos_id, mint: c.mint, name: c.name, symbol: c.symbol, open: c.open, opened_at: c.opened_at,
       closed_at: c.closed_at, exit_reason: c.exit_reason, buy_in_usd: c.buy_in_usd != null ? c.buy_in_usd : c.size_usd, pnl_usd: c.pnl_usd,
       entry_mcap: c.entry_mcap, exit_mcap: c.exit_mcap, now_mcap: c.now_mcap }));
