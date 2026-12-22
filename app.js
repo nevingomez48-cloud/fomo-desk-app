@@ -227,7 +227,7 @@
   }
 
 
-  // ---------- live feed (t51u/t52u): box -> encrypted relay -> here in ~1 s; Pages data (~2 min) is the fallback
+  // ---------- live feed (t51u/t52u, t111u): box -> direct HTTPS SSE from the desk server -> here in ~1 s; Pages data (~2 min) is the fallback
   const liveOk = () => S.live.at && Date.now() - S.live.at < 25000;
   function updateBadge() {
     const el = document.getElementById('livebadge'); if (!el) return;
@@ -294,7 +294,7 @@
   function startLive() {
     const tok = LS.getItem('app_token'); if (!tok || !DP || liveH || !window.Live) return;
     const lv = (S.state && S.state.live) || {};
-    liveH = Live.start({ dp: DP, token: tok, salt: LS.getItem('live_salt') || '', relay: lv.relay, topic: lv.topic && !LS.getItem('live_salt') ? lv.topic : undefined,
+    liveH = Live.start({ dp: DP, token: tok, salt: LS.getItem('live_salt') || '', stream: lv.stream || lv.relay, relay: lv.relay, topic: lv.topic && !LS.getItem('live_salt') ? lv.topic : undefined,
       onEvent: applyLive, onStatus: s => { S.live.status = s; updateBadge(); } });
   }
   // client-side candles: poll public price endpoints for the selected coin

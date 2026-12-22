@@ -1,6 +1,7 @@
-// Live feed client (t51u/t52u): receives encrypted events the box publishes to a public pub/sub relay
-// (outbound HTTPS only, so no tunnel is needed) and does client-side price polling for the open coin.
-// The relay sees only AES-GCM ciphertext. Key and topic derive from DATA_PATH + APP_TOKEN, which never leave
+// Live feed client (t51u/t52u, t111u): receives encrypted events streamed straight from the desk server over
+// HTTPS (Caddy on 137-184-126-32.sslip.io -> live_server SSE at /live/<topic>/sse) and does client-side price
+// polling for the open coin. The old public relay (ntfy.sh) is no longer used.
+// The stream carries only AES-GCM ciphertext. Key and topic derive from DATA_PATH + APP_TOKEN, which never leave
 // this phone (localStorage) and are never put in a URL.
 (() => {
   'use strict';
@@ -11,15 +12,20 @@
 
   // ---------- encrypted event stream
   function start(o) {
-    // o: {dp, token, salt, relay, topic?, onEvent(ev, env), onStatus(state)}
+    // o: {dp, token, salt, stream?, relay? (ignored if it is the old ntfy relay), topic?, onEvent(ev, env), onStatus(state)}
+    const DIRECT = 'https://137-184-126-32.sslip.io';
+    const pickBase = o => {
+      for (const u of [o.stream, o.relay]) if (u && /^https:\/\//.test(u) && !/ntfy\.sh/i.test(u)) return String(u).replace(/\/+$/, '');
+      return DIRECT;
+    };
     const st = { es: null, key: null, seen: new Set(), last: 0, stop: false, retry: 1000 };
     (async () => {
       st.key = await crypto.subtle.importKey('raw', await sha(`fomo-live-v1:${o.dp}:${o.token}`), 'AES-GCM', false, ['decrypt']);
       const topic = o.topic || ('fd' + hex(await sha(`fomo-live-topic-v1:${o.dp}:${o.token}${o.salt || ''}`)).slice(0, 40));
-      const relay = o.relay || 'https://ntfy.sh';
+      const base = pickBase(o);
       const open = () => {
         if (st.stop) return;
-        const es = new EventSource(`${relay}/${topic}/sse?since=${st.last ? Math.max(1, Math.ceil((Date.now() - st.last) / 1000) + 5) + 's' : '2m'}`);
+        const es = new EventSource(`${base}/live/${topic}/sse`);
         st.es = es;
         es.addEventListener('open', () => { st.retry = 1000; o.onStatus && o.onStatus('open'); });
         es.onmessage = async m => {
