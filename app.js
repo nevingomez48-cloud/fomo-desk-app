@@ -23,7 +23,7 @@
   const AGENT_BY = Object.fromEntries(ALL_AGENTS.map(a => [a.id, a]));
   const followOnly = () => !!(S.state && S.state.follow_only);
   const AGENTS = () => followOnly() ? FOLLOW_AGENTS : ALL_AGENTS;
-  const POLL_MS = 30000;
+  const POLL_MS = 5000;  // t113u: direct 5 s encrypted snapshot from the desk server (GitHub Pages stays the fallback)
   const S = { tab: 'home', range: LS.getItem('range') || 'LIVE', head: null, state: null, chart: null, activity: null, agents: null, account: null,
     agentCharts: null, chartAgent: LS.getItem('chartAgent') || 'live_cupsey', chartMint: LS.getItem('chartMint') || '', ccIv: LS.getItem('ccIv') || 'auto', ccMode: LS.getItem('ccMode') || 'mcap',
     live: { status: 'off', at: 0, lat: [], px: null }, liveEv: [],
@@ -50,14 +50,53 @@
     KEY = await crypto.subtle.importKey('raw', await sha('fomo-desk-key-v1:' + DP), 'AES-GCM', false, ['decrypt']);
   }
   async function fname(l) { return names[l] || (names[l] = hex(await sha(DIR + ':' + l)).slice(0, 32) + '.bin'); }
-  async function get(l) {
-    const r = await fetch('d/' + DIR + '/' + await fname(l) + '?v=' + Date.now(), { cache: 'no-store' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const b = new Uint8Array(await r.arrayBuffer());
+  async function decryptBin(buf) {
+    const b = new Uint8Array(buf);
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, KEY, b.slice(12));
     const txt = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     return JSON.parse(txt);
   }
+  async function getPages(l) {
+    const r = await fetch('d/' + DIR + '/' + await fname(l) + '?v=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return decryptBin(await r.arrayBuffer());
+  }
+
+  // ---------- t113u: direct 5 s snapshot over HTTPS from the desk server, falling back to GitHub Pages
+  const SNAP_URL = 'https://137-184-126-32.sslip.io';
+  const SNAP = { topic: null, cache: {}, retryAt: 0, ok: false, timeoutMs: 8000 };
+  async function snapTopic() {
+    if (!SNAP.topic) {
+      const tok = LS.getItem('app_token') || '';
+      SNAP.topic = 'fd' + hex(await sha('fomo-live-topic-v1:' + DP + ':' + tok)).slice(0, 40);
+    }
+    return SNAP.topic;
+  }
+  async function getDirect(l) {
+    const topic = await snapTopic();
+    const path = l.split('/').map(encodeURIComponent).join('/');
+    const c = SNAP.cache[l];
+    const h = {};
+    if (c && c.etag) h['If-None-Match'] = c.etag;
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const tm = ctl ? setTimeout(() => ctl.abort(), SNAP.timeoutMs) : null;
+    try {
+      const r = await fetch(SNAP_URL + '/live/' + topic + '/snap/' + path + '.bin', { mode: 'cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', headers: h, signal: ctl ? ctl.signal : undefined });
+      if (r.status === 304 && c) return c.obj;
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const obj = await decryptBin(await r.arrayBuffer());
+      SNAP.cache[l] = { etag: r.headers.get('ETag'), obj };
+      return obj;
+    } finally { if (tm) clearTimeout(tm); }
+  }
+  async function get(l) {
+    if (Date.now() >= SNAP.retryAt) {
+      try { const o = await getDirect(l); SNAP.ok = true; return o; }
+      catch (e) { SNAP.ok = false; SNAP.retryAt = Date.now() + 30000; }  // direct endpoint failed: use GitHub Pages, retry direct in 30 s
+    }
+    return getPages(l);
+  }
+  const refreshNote = st => { const s = +(st && st.publish_every_s) || 120; return s < 60 ? 'refreshes every ' + Math.round(s) + 's' : 'refreshes about every ' + Math.round(s / 60) + ' min'; };
 
   // ---------- formatting
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -536,7 +575,7 @@
         ${activityLegend()}
         <ul class="rows card actbox">${rows.length ? rows.map(actRow).join('') : '<li class="emptyrow">Nothing yet tonight</li>'}</ul>
         ${opens.length ? `<div class="sec"><h2>Open positions</h2></div><ul class="rows card">${opens.map(p => `<li class="row" data-coin="${esc(p.mint)}"><div class="m"><div class="t">${esc(p.coin)}</div><div class="s">${usd(p.size_usd)} in${p.policy ? ' · ' + esc(p.policy) : ''}</div></div><div class="r ${(p.unrealized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(p.unrealized_usd)}</div>${endBtn(p.agent, p.pos_id, p.coin)}</li>`).join('')}</ul>` : ''}
-        <p class="note">Updated ${tm(st.generated_at)} · refreshes about every ${Math.round((st.publish_every_s || 120) / 60)} min</p>`;
+        <p class="note">Updated ${tm(st.generated_at)} · ${refreshNote(st)}</p>`;
     }
     const paper = st.mode === 'PAPER';
     const tp = st.trial, act = tp.phases.find(p => p.policy === tp.active);
@@ -561,7 +600,7 @@
       ${activityLegend()}
       <ul class="rows card actbox">${rows.length ? rows.map(actRow).join('') : '<li class="emptyrow">Nothing yet tonight</li>'}</ul>
       ${st.open_positions.length ? `<div class="sec"><h2>Open positions</h2></div><ul class="rows card">${st.open_positions.map(p => `<li class="row" data-coin="${esc(p.mint)}"><div class="m"><div class="t">${esc(p.coin)}</div><div class="s">${usd(p.size_usd)} in · Policy ${esc(p.policy)}</div></div><div class="r ${p.unrealized_usd >= 0 ? 'up' : 'dn'}">${sUsd(p.unrealized_usd)}</div></li>`).join('')}</ul>` : ''}
-      <p class="note">Updated ${tm(st.generated_at)} · refreshes about every ${Math.round((st.publish_every_s || 120) / 60)} min</p>`;
+      <p class="note">Updated ${tm(st.generated_at)} · ${refreshNote(st)}</p>`;
   }
   function drawHome(animate) {
     const st = S.state; if (!st) return;
@@ -802,5 +841,5 @@
   setInterval(() => { const el = $('#tleft'); if (el && S.coin && S.coin.data && S.coin.data.exit) el.textContent = tleft(S.coin.data.exit.timeout_at); }, 30000);
 
   render();
-  if (DP) init().then(() => refresh(true)).then(() => setInterval(refresh, POLL_MS));
+  if (DP) init().then(() => refresh(true)).then(() => setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS));
 })();
