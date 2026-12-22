@@ -11,19 +11,20 @@
     { id: 'mayhem', name: 'Mayhem', color: '#ff9f0a' },
     { id: 'mayhem_trench', name: 'Mayhem Trench', color: '#5e5ce6' }];
   const FOLLOW_AGENTS = [
+    { id: 'live_cupsey', name: 'Cupsey Live (Dry Run)', color: '#ff9f0a' },
+    { id: 'copy_100', name: 'Cupsey Follow $100', color: '#bf5af2' },
     { id: 'copy', name: 'Cupsey Follow', color: '#00c7be' },
     { id: 'ardin', name: 'Ardin Follow', color: '#a3e635' },
     { id: 'ardin_30', name: 'TRrrrrr998 $200', color: '#bef264' },
-    { id: 'bobdotjpg', name: 'bobdotjpg $200', color: '#ff6bd6' },
-    { id: 'copy_100', name: 'Cupsey Follow $100', color: '#bf5af2' },
-    { id: 'live_cupsey', name: 'Cupsey Live (Dry Run)', color: '#ff9f0a' }];
+    { id: 'bobdotjpg', name: 'bobdotjpg $200', color: '#ff6bd6' }
+  ];
   const ALL_AGENTS = DESK_AGENTS.concat(FOLLOW_AGENTS);
   const AGENT_BY = Object.fromEntries(ALL_AGENTS.map(a => [a.id, a]));
   const followOnly = () => !!(S.state && S.state.follow_only);
   const AGENTS = () => followOnly() ? FOLLOW_AGENTS : ALL_AGENTS;
   const POLL_MS = 30000;
   const S = { tab: 'home', range: LS.getItem('range') || 'LIVE', head: null, state: null, chart: null, activity: null, agents: null, account: null,
-    agentCharts: null, chartAgent: LS.getItem('chartAgent') || 'copy', chartMint: LS.getItem('chartMint') || '', ccIv: LS.getItem('ccIv') || 'auto', ccMode: LS.getItem('ccMode') || 'mcap',
+    agentCharts: null, chartAgent: LS.getItem('chartAgent') || 'live_cupsey', chartMint: LS.getItem('chartMint') || '', ccIv: LS.getItem('ccIv') || 'auto', ccMode: LS.getItem('ccMode') || 'mcap',
     live: { status: 'off', at: 0, lat: [], px: null }, liveEv: [],
     daily: null, dailyOpen: {}, dailyFilter: {},
     lastOk: null, err: null, retryAt: 0, coin: null, actPage: 1, installEvt: null, q: '' };
@@ -119,11 +120,9 @@
   // ---------- t71u: Daily P&L + completed trades per Arizona day
   const AZ_TZ = 'America/Phoenix';
   const DAILY_AGENTS = [
-    { id: 'copy', short: 'Cupsey $200' },
-    { id: 'ardin', short: 'Ardin $200' }, { id: 'ardin_30', short: 'TRrrrrr998' },
-    { id: 'bobdotjpg', short: 'bobdotjpg' },
-    { id: 'copy_100', short: 'Cupsey $100' },
-    { id: 'live_cupsey', short: 'Cupsey Live' }];
+    { id: 'live_cupsey', short: 'Cupsey Live' }, { id: 'copy_100', short: 'Cupsey $100' },
+    { id: 'copy', short: 'Cupsey $200' }, { id: 'ardin', short: 'Ardin $200' },
+    { id: 'ardin_30', short: 'TRrrrrr998' }, { id: 'bobdotjpg', short: 'bobdotjpg' }];
   const azToday = () => new Date().toLocaleDateString('en-CA', { timeZone: AZ_TZ });
   const azTime = s => s ? new Date(s).toLocaleTimeString('en-US', { timeZone: AZ_TZ, hour: 'numeric', minute: '2-digit' }) : '';
   const dayLabel = d => { const x = new Date(d + 'T12:00:00Z'); return x.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }); };
