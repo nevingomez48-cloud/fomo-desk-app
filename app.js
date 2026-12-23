@@ -417,7 +417,33 @@
     if (Array.isArray(ag.trade_list)) return ag.trade_list;
     return (ag.coins || []).map(c => ({ pos_id: c.pos_id, mint: c.mint, name: c.name, symbol: c.symbol, open: c.open, opened_at: c.opened_at,
       closed_at: c.closed_at, exit_reason: c.exit_reason, buy_in_usd: c.buy_in_usd != null ? c.buy_in_usd : c.size_usd, pnl_usd: c.pnl_usd,
-      entry_mcap: c.entry_mcap, exit_mcap: c.exit_mcap, now_mcap: c.now_mcap }));
+      entry_mcap: c.entry_mcap, exit_mcap: c.exit_mcap, now_mcap: c.now_mcap, entry_px: c.entry_px, live_px: c.live_px }));
+  }
+  // t124u: buy price per token (USD), subscript-zero notation for tiny prices (same as the coin chart)
+  const PX_SUB = '₀₁₂₃₄₅₆₇₈₉';
+  function pxFmt(v) {
+    v = v == null ? null : Number(v);
+    if (v == null || !isFinite(v) || !(v > 0)) return '—';
+    if (v >= 1) return '$' + v.toFixed(v >= 100 ? 2 : 4);
+    const z = Math.floor(-Math.log10(v));
+    if (z >= 4) {
+      const sig = String(Math.round(v * Math.pow(10, z + 4))).slice(0, 4).replace(/0+$/, '') || '0';
+      return '$0.0' + String(z - 1).split('').map(d => PX_SUB[+d]).join('') + sig;
+    }
+    return '$' + v.toFixed(z + 4);
+  }
+  // t124u: closed = realized P&L (after fees) ÷ buy-in; open = live mark vs buy price (before fees), else —
+  function tradePct(t) {
+    const size = t.buy_in_usd != null ? t.buy_in_usd : t.size_usd;
+    if (!t.open) return (t.pnl_usd != null && size > 0) ? t.pnl_usd / size * 100 : null;
+    if (t.live_px > 0 && t.entry_px > 0) return (t.live_px / t.entry_px - 1) * 100;
+    if (t.now_mcap > 0 && t.entry_mcap > 0) return (t.now_mcap / t.entry_mcap - 1) * 100;
+    return null;
+  }
+  function pctFmt(v) {
+    if (v == null || !isFinite(v)) return '—';
+    const a = Math.abs(v), d = a >= 100 ? 0 : 1;
+    return (v > 0 ? '+' : v < 0 ? '−' : '') + a.toFixed(d) + '%';
   }
   function agentTradesList(ag, coin) {
     const rows = agentTrades(ag);
@@ -428,17 +454,21 @@
       const buy = t.buy_in_usd != null ? t.buy_in_usd : t.size_usd;
       const made = t.open ? '<span class="openpill">Open</span>' : t.pnl_usd != null ? '<span class="' + (t.pnl_usd >= 0 ? 'up' : 'dn') + '">' + (t.pnl_usd < 0 ? '−' : '+') + '$' + Math.abs(t.pnl_usd).toFixed(2) + '</span>' : '—';
       const sellMc = t.open ? (t.now_mcap != null ? '<span class="atl-now">now ' + mcFmt(t.now_mcap) + '</span>' : '—') : mcFmt(t.exit_mcap);
+      const pc = tradePct(t);
+      const pctCell = pc == null ? '—' : '<span class="' + (pc > 0 ? 'up' : pc < 0 ? 'dn' : '') + '">' + pctFmt(pc) + '</span>' + (t.open ? '<small class="atl-now"> now</small>' : '');
       const when = t.open ? 'bought ' + tm(t.opened_at) : tm(t.closed_at);
       return '<li class="atl-row' + (sel ? ' sel' : '') + '"><button type="button" class="atl-btn" data-ach-mint="' + esc(t.mint) + '">' +
         '<div class="atl-top"><span class="atl-name">' + esc(t.symbol || t.name || (t.mint || '').slice(0, 6)) + '</span><span class="atl-when">' + esc(when) + (!t.open && t.exit_reason ? ' · ' + esc(t.exit_reason) : t.open ? ' · open' : '') + '</span></div>' +
         '<div class="atl-grid">' +
           '<div><b>Buy-in</b><span>' + (buy != null ? usd(buy) : '—') + '</span></div>' +
+          '<div><b>Buy price</b><span>' + pxFmt(t.entry_px) + '</span></div>' +
           '<div><b>MC at buy</b><span>' + mcFmt(t.entry_mcap) + '</span></div>' +
           '<div><b>' + (t.open ? 'Result' : 'Made/Lost') + '</b><span>' + made + '</span></div>' +
+          '<div><b>' + (t.open ? '% now' : '% net') + '</b><span>' + pctCell + '</span></div>' +
           '<div><b>MC at sell</b><span>' + sellMc + '</span></div>' +
         '</div></button></li>';
     }).join('');
-    return head + '<ul class="card atl">' + body + '</ul><p class="note">Market cap = trade price × the token\'s on-chain supply. Tap a trade to show its chart.</p>';
+    return head + '<ul class="card atl">' + body + '</ul><p class="note">Market cap = trade price × the token\'s on-chain supply. Buy price = average entry price per token. % net = made/lost ÷ buy-in, after fees. Tap a trade to show its chart.</p>';
   }
   function agentChartsSection() {
     const list = (S.agentCharts && S.agentCharts.agents) || [];
