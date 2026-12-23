@@ -13,7 +13,7 @@
   const FOLLOW_AGENTS = [
     { id: 'live_cupsey', name: 'Cupsey Live -20% (Dry Run)', color: '#ff9f0a' },
     { id: 'live_cupsey_30', name: 'Cupsey Live -25% (Dry Run)', color: '#fb7185' },
-    { id: 'copy_100', name: 'Cupsey Follow $200 (Dry Run)', color: '#bf5af2' },
+    { id: 'copy_100', name: 'Cupsey Follow $100 (Dry Run)', color: '#bf5af2' },
     { id: 'copy', name: 'Cupsey Follow', color: '#00c7be' },
     { id: 'ardin', name: 'Ardin Follow', color: '#a3e635' },
     { id: 'ardin_30', name: 'TRrrrrr998 $200', color: '#bef264' },
@@ -160,8 +160,8 @@
   // ---------- t71u: Daily P&L + completed trades per Arizona day
   const AZ_TZ = 'America/Phoenix';
   const DAILY_AGENTS = [
-    { id: 'live_cupsey', short: 'Cupsey Live -20%' }, { id: 'live_cupsey_30', short: 'Cupsey Live -25%' }, { id: 'copy_100', short: 'Cupsey $200 Dry' },
-    { id: 'copy', short: 'Cupsey $200' }, { id: 'ardin', short: 'Ardin $200' },
+    { id: 'live_cupsey', short: 'Cupsey Live -20%' }, { id: 'live_cupsey_30', short: 'Cupsey Live -25%' }, { id: 'copy_100', short: 'Cupsey $100 Dry' },
+    { id: 'copy', short: 'Cupsey $100' }, { id: 'ardin', short: 'Ardin $200' },
     { id: 'ardin_30', short: 'TRrrrrr998' }, { id: 'bobdotjpg', short: 'bobdotjpg' }];
   const azToday = () => new Date().toLocaleDateString('en-CA', { timeZone: AZ_TZ });
   const azTime = s => s ? new Date(s).toLocaleTimeString('en-US', { timeZone: AZ_TZ, hour: 'numeric', minute: '2-digit' }) : '';
@@ -668,7 +668,7 @@
       body = `<div class="pills"><span class="mp">SIMULATED</span><span class="mp ${(mh.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(mh.realized_usd || 0)}</span><span class="mp">rewards ${usd(mh.creator_rewards_usd || 0, 2)}</span><span class="mp">incl. ${sUsd((mh.realized_usd || 0) + (mh.creator_rewards_usd || 0))}</span></div><div class="sub">Creates a Mayhem coin at the 0.06 SOL minimum as soon as the last one is sold, sells all on the first uptick or downtick, and never holds more than 10 seconds</div>`;
     } else if (a.id === 'copy' || a.id === 'copy_100' || a.id === 'live_cupsey' || a.id === 'live_cupsey_30') {
       const cp = ((S.agentCharts || {}).agents || []).find(x => x.id === a.id) || {};
-      const defLabel = a.id === 'copy_100' ? 'CUPSEY FOLLOW $200 (DRY RUN)' : a.id === 'live_cupsey' ? 'CUPSEY LIVE -20% (DRY-RUN)' : a.id === 'live_cupsey_30' ? 'CUPSEY LIVE -25% (DRY-RUN)' : 'CHALLENGE PAPER v2';
+      const defLabel = a.id === 'copy_100' ? 'CUPSEY FOLLOW $100 (DRY RUN)' : a.id === 'live_cupsey' ? 'CUPSEY LIVE -20% (DRY-RUN)' : a.id === 'live_cupsey_30' ? 'CUPSEY LIVE -25% (DRY-RUN)' : 'CHALLENGE PAPER v2';
       big = `${cp.trades || 0} paper trades`; sub = `${cp.label || defLabel} · ${usd(cp.equity ?? cp.start_stack)} · ${cp.open || 0} open`;
       body = `<div class="pills"><span class="mp ${(cp.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(cp.realized_usd || 0)} realized</span>${cp.lag && cp.lag.median_s != null ? `<span class="mp">lag ${cp.lag.median_s}s</span>` : ''}</div>`;
     } else if (a.id === 'ardin' || a.id === 'ardin_30' || a.id === 'bobdotjpg') {
