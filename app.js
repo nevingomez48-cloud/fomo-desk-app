@@ -15,6 +15,7 @@
     { id: 'live_cupsey_30', name: 'Cupsey Live -25% (Dry Run)', color: '#fb7185' },
     { id: 'copy_100', name: 'Cupsey Follow $100 (Dry Run)', color: '#bf5af2' },
     { id: 'poorgoat', name: 'PoorGoat (Dry Run)', color: '#64d2ff' },
+    { id: 'newpump', name: 'New Pump $200 (Dry Run)', color: '#30d158' },
     { id: 'copy', name: 'Cupsey Follow', color: '#00c7be' },
     { id: 'ardin', name: 'Ardin Follow', color: '#a3e635' },
     { id: 'ardin_30', name: 'TRrrrrr998 $200', color: '#bef264' },
@@ -161,7 +162,7 @@
   // ---------- t71u: Daily P&L + completed trades per Arizona day
   const AZ_TZ = 'America/Phoenix';
   const DAILY_AGENTS = [
-    { id: 'live_cupsey', short: 'Cupsey Live -20%' }, { id: 'live_cupsey_30', short: 'Cupsey Live -25%' }, { id: 'copy_100', short: 'Cupsey $100 Dry' }, { id: 'poorgoat', short: 'PoorGoat' },
+    { id: 'live_cupsey', short: 'Cupsey Live -20%' }, { id: 'live_cupsey_30', short: 'Cupsey Live -25%' }, { id: 'copy_100', short: 'Cupsey $100 Dry' }, { id: 'poorgoat', short: 'PoorGoat' }, { id: 'newpump', short: 'New Pump' },
     { id: 'copy', short: 'Cupsey $100' }, { id: 'ardin', short: 'Ardin $200' },
     { id: 'ardin_30', short: 'TRrrrrr998' }, { id: 'bobdotjpg', short: 'bobdotjpg' }];
   const azToday = () => new Date().toLocaleDateString('en-CA', { timeZone: AZ_TZ });
@@ -497,8 +498,8 @@
     const links = coin ? `<div class="chartrow" style="padding:0 var(--g) 8px;display:flex;gap:8px">${chartBtn(coin.chart_url)}<a class="chartbtn" href="${href(coin.coin_url)}" target="_blank" rel="noopener noreferrer">Open on FOMO</a></div>` : '';
     const legend = ag && (ag.id === 'ardin' || ag.id === 'ardin_30' || ag.id === 'bobdotjpg')
       ? `<div class="leg"><span><i style="background:${esc(ag.color || '#a3e635')}"></i>${ag.id === 'ardin_30' ? 'TRrrrrr998' : ag.id === 'bobdotjpg' ? 'bobdotjpg' : 'Ardin'} buy</span><span><i style="background:#ff8a65"></i>${ag.id === 'ardin_30' ? 'TRrrrrr998' : ag.id === 'bobdotjpg' ? 'bobdotjpg' : 'Ardin'} sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:#30d158"></i>+25% close</span><span><i style="background:#ffd60a"></i>+10% stop</span><span><i style="background:#ff453a"></i>Stop −5%</span></div>`
-      : ag && (ag.id === 'copy' || ag.id === 'copy_100' || ag.id === 'poorgoat' || ag.id === 'live_cupsey' || ag.id === 'live_cupsey_30')
-      ? `<div class="leg"><span><i style="background:#ffd60a"></i>${ag.id === 'poorgoat' ? 'PoorGoat' : 'Cupsey'} buy</span><span><i style="background:#ff9f0a"></i>${ag.id === 'poorgoat' ? 'PoorGoat' : 'Cupsey'} sell</span><span><i style="background:#0a84ff"></i>Our buy</span><span><i style="background:${esc(ag.color || '#00c7be')}"></i>+25% close</span><span><i style="background:#ffd60a"></i>+10% stop</span><span><i style="background:#ff453a"></i>Stop −${ag.id === 'live_cupsey' ? '10' : ag.id === 'live_cupsey_30' ? '25' : '30'}%</span></div>`
+      : ag && (ag.id === 'copy' || ag.id === 'copy_100' || ag.id === 'poorgoat' || ag.id === 'newpump' || ag.id === 'live_cupsey' || ag.id === 'live_cupsey_30')
+      ? `<div class="leg"><span><i style="background:#ffd60a"></i>${ag.id === 'poorgoat' ? 'PoorGoat' : ag.id === 'newpump' ? 'Launch' : 'Cupsey'} buy</span><span><i style="background:#ff9f0a"></i>${ag.id === 'poorgoat' ? 'PoorGoat' : ag.id === 'newpump' ? 'Launch' : 'Cupsey'} sell</span><span><i style="background:#0a84ff"></i>Our buy</span>${ag.id === 'newpump' ? `<span><i style="background:${esc(ag.color || '#30d158')}"></i>+50% sell all</span><span><i style="background:#ff453a"></i>Stop −25%</span><span>Sell all at 1.5 min</span>` : `<span><i style="background:${esc(ag.color || '#00c7be')}"></i>+25% close</span><span><i style="background:#ffd60a"></i>+10% stop</span><span><i style="background:#ff453a"></i>Stop −${ag.id === 'live_cupsey' ? '10' : ag.id === 'live_cupsey_30' ? '25' : '30'}%</span>`}</div>`
       : `<div class="leg"><span><i style="background:#0a84ff"></i>Buy</span><span><i style="background:#ff453a"></i>Sell</span><span><i style="background:${esc(col)}"></i>Price</span></div>`;
     return `<div class="sec"><h2>Agent Charts</h2><span class="note" style="padding:0">PAPER · one chart, switch agent</span></div>
       <div class="ach">
@@ -667,9 +668,9 @@
       const mh = st.mayhem || c || {};
       big = `${mh.created || 0} coins`; sub = `${mh.label || 'MAYHEM PAPER'} · ${usd(mh.equity ?? mh.start_stack)} · ${mh.open || 0} open`;
       body = `<div class="pills"><span class="mp">SIMULATED</span><span class="mp ${(mh.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(mh.realized_usd || 0)}</span><span class="mp">rewards ${usd(mh.creator_rewards_usd || 0, 2)}</span><span class="mp">incl. ${sUsd((mh.realized_usd || 0) + (mh.creator_rewards_usd || 0))}</span></div><div class="sub">Creates a Mayhem coin at the 0.06 SOL minimum as soon as the last one is sold, sells all on the first uptick or downtick, and never holds more than 10 seconds</div>`;
-    } else if (a.id === 'copy' || a.id === 'copy_100' || a.id === 'poorgoat' || a.id === 'live_cupsey' || a.id === 'live_cupsey_30') {
+    } else if (a.id === 'copy' || a.id === 'copy_100' || a.id === 'poorgoat' || a.id === 'newpump' || a.id === 'live_cupsey' || a.id === 'live_cupsey_30') {
       const cp = ((S.agentCharts || {}).agents || []).find(x => x.id === a.id) || {};
-      const defLabel = a.id === 'copy_100' ? 'CUPSEY FOLLOW $100 (DRY RUN)' : a.id === 'poorgoat' ? 'POORGOAT (DRY RUN)' : a.id === 'live_cupsey' ? 'CUPSEY LIVE -20% (DRY-RUN)' : a.id === 'live_cupsey_30' ? 'CUPSEY LIVE -25% (DRY-RUN)' : 'CHALLENGE PAPER v2';
+      const defLabel = a.id === 'copy_100' ? 'CUPSEY FOLLOW $100 (DRY RUN)' : a.id === 'poorgoat' ? 'POORGOAT (DRY RUN)' : a.id === 'newpump' ? 'NEW PUMP $200 (DRY RUN)' : a.id === 'live_cupsey' ? 'CUPSEY LIVE -20% (DRY-RUN)' : a.id === 'live_cupsey_30' ? 'CUPSEY LIVE -25% (DRY-RUN)' : 'CHALLENGE PAPER v2';
       big = `${cp.trades || 0} paper trades`; sub = `${cp.label || defLabel} · ${usd(cp.equity ?? cp.start_stack)} · ${cp.open || 0} open`;
       body = `<div class="pills"><span class="mp ${(cp.realized_usd || 0) >= 0 ? 'up' : 'dn'}">${sUsd(cp.realized_usd || 0)} realized</span>${cp.lag && cp.lag.median_s != null ? `<span class="mp">lag ${cp.lag.median_s}s</span>` : ''}</div>`;
     } else if (a.id === 'ardin' || a.id === 'ardin_30' || a.id === 'bobdotjpg') {
@@ -695,8 +696,8 @@
     const ag = AGENT_BY[r.agent] || AGENT_BY[{ bought: 'executor', sold: 'risk', stopped: 'risk', rejected: 'auditor' }[r.kind]] || { color: '#636366', name: r.agent || '', ring: false };
     const col = ag.color;
     const sub = fixIso(r.subtitle);
-    const dn = (r.kind === 'stopped') || ((r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold' || r.kind === 'ardin_sold' || r.kind === 'ardin_30_sold' || r.kind === 'bobdotjpg_sold' || r.kind === 'copy_100_sold' || r.kind === 'live_cupsey_sold' || r.kind === 'live_cupsey_30_sold' || r.kind === 'poorgoat_sold') && String(r.value).startsWith('-'));
-    const up = r.kind === 'sold' || ((r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold' || r.kind === 'ardin_sold' || r.kind === 'ardin_30_sold' || r.kind === 'bobdotjpg_sold' || r.kind === 'copy_100_sold' || r.kind === 'live_cupsey_sold' || r.kind === 'live_cupsey_30_sold' || r.kind === 'poorgoat_sold') && !String(r.value).startsWith('-'));
+    const dn = (r.kind === 'stopped') || ((r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold' || r.kind === 'ardin_sold' || r.kind === 'ardin_30_sold' || r.kind === 'bobdotjpg_sold' || r.kind === 'copy_100_sold' || r.kind === 'live_cupsey_sold' || r.kind === 'live_cupsey_30_sold' || r.kind === 'poorgoat_sold' || r.kind === 'newpump_sold') && String(r.value).startsWith('-'));
+    const up = r.kind === 'sold' || ((r.kind === 'mayhem_sold' || r.kind === 'mayhem_trench_sold' || r.kind === 'copy_sold' || r.kind === 'ardin_sold' || r.kind === 'ardin_30_sold' || r.kind === 'bobdotjpg_sold' || r.kind === 'copy_100_sold' || r.kind === 'live_cupsey_sold' || r.kind === 'live_cupsey_30_sold' || r.kind === 'poorgoat_sold' || r.kind === 'newpump_sold') && !String(r.value).startsWith('-'));
     return `<li class="row" data-coin="${esc(r.mint || '')}" data-mode="${r.kind === 'rejected' && r.agent !== 'scanner' ? 'audit' : 'coin'}"><div class="ic${ag.ring ? ' chip-ring' : ''}" style="background:${col}" title="${esc(ag.name || r.agent || '')}">${esc((r.coin || ag.name || '?')[0])}</div>
       <div class="m"><div class="t">${esc(r.title)}</div><div class="s">${agentChip(r.agent || ag.id)} ${esc(sub)}${r.kind === 'bought' ? '' : ' · ' + tm(r.ts)}</div></div><div class="r ${up ? 'up' : dn ? 'dn' : ''}" style="${r.kind === 'rejected' ? 'color:var(--t2)' : ''}">${esc(r.kind === 'rejected' ? (r.agent === 'scanner' ? (r.value || 'Dropped') : 'Skipped') : r.value)}${r.mint ? chartBtn(r.chart_url, 'rchart') : ''}</div></li>`;
   }
